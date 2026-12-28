@@ -97,7 +97,7 @@ export function CreateEmployeeForm() {
             className={inputClass}
           />
           <p className="text-xs text-muted-foreground">
-            請設定 12～64 字元的密碼，並將帳密提供給員工。
+            請設定 8～12 字元的密碼，並將帳密提供給員工。
           </p>
         </div>
 
