@@ -1,14 +1,8 @@
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireShopAccess } from "@/lib/shop-access";
 
 export async function AuthGuard({ children }: { children: ReactNode }) {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    redirect("/login");
-  }
+  await requireShopAccess();
 
   return <>{children}</>;
 }

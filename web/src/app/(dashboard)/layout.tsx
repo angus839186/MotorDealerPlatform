@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import { AppNavigation } from "@/components/app-navigation";
+import { DashboardNavigation } from "@/components/dashboard-navigation";
 import { AuthGuard } from "@/components/auth-guard";
 import { LogoutButton } from "@/components/logout-button";
+
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +22,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </div>
 
             <Suspense fallback={<p className="text-sm text-muted-foreground">載入導覽中…</p>}>
-              <AppNavigation />
+              <DashboardNavigation />
             </Suspense>
             <div className="mt-6 border-t pt-4">
               <LogoutButton />

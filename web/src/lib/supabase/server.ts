@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -10,7 +11,7 @@ export async function createClient() {
   if (!url || !key) {
     throw new Error("尚未設定 Supabase 環境變數");
   }
-
+  await io();
   const cookieStore = await cookies();
 
   return createServerClient(url, key, {
