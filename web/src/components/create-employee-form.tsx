@@ -66,9 +66,9 @@ export function CreateEmployeeForm() {
               id="employee-username"
               name="username"
               required
-              minLength={3}
-              maxLength={32}
-              pattern="[a-zA-Z][a-zA-Z0-9_]{2,31}"
+              minLength={8}
+              maxLength={16}
+              pattern="[a-zA-Z][a-zA-Z0-9_]{7,15}"
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
@@ -76,7 +76,7 @@ export function CreateEmployeeForm() {
               className={inputClass}
             />
             <p className="text-xs text-muted-foreground">
-              帳號全平台唯一，英文不分大小寫，可包含數字及底線。
+              帳號為 8～16 字元，全平台唯一，英文不分大小寫，可包含數字及底線。
             </p>
           </div>
         </div>
@@ -90,8 +90,8 @@ export function CreateEmployeeForm() {
             name="password"
             type="password"
             required
-            minLength={12}
-            maxLength={64}
+            minLength={8}
+            maxLength={12}
             autoComplete="new-password"
             disabled={isSubmitting}
             className={inputClass}

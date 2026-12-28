@@ -86,8 +86,8 @@ export function EmployeeAccountControls({ userId, isActive }: Props) {
             type="password"
             autoComplete="new-password"
             required
-            minLength={12}
-            maxLength={64}
+            minLength={8}
+            maxLength={12}
             disabled={isBusy}
             className="min-h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 text-base disabled:opacity-50"
           />

@@ -32,25 +32,25 @@ export async function createEmployee(
   const password =
     typeof passwordValue === "string" ? passwordValue : "";
 
-  if (displayName.length < 1 || displayName.length > 80) {
-    return { ok: false, message: "員工名稱必須為 1～80 字。" };
+  if (displayName.length < 1 || displayName.length > 10) {
+    return { ok: false, message: "員工名稱必須為 1～10 字。" };
   }
 
-  if (!/^[a-z][a-z0-9_]{2,31}$/.test(username)) {
+  if (!/^[a-z][a-z0-9_]{7,15}$/.test(username)) {
     return {
       ok: false,
-      message: "帳號須為 3～32 字元，以英文字母開頭，可包含數字及底線。",
+      message: "帳號須為 8～16 字元，以英文字母開頭，可包含數字及底線。",
     };
   }
 
   if (
-    password.length < 12 ||
-    password.length > 64 ||
+    password.length < 8 ||
+    password.length > 12 ||
     new TextEncoder().encode(password).length > 72
   ) {
     return {
       ok: false,
-      message: "密碼須為 12～64 字元；若包含中文，總長度不得超過 72 位元組。",
+      message: "密碼須為 8～12 字元。",
     };
   }
 
