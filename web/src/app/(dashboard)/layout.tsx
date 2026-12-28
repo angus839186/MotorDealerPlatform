@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+import { Suspense } from "react";
+import { AppNavigation } from "@/components/app-navigation";
+import { AuthGuard } from "@/components/auth-guard";
+import { LogoutButton } from "@/components/logout-button";
+
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground">確認登入狀態中…</p>}>
+      <AuthGuard>
+        <div className="flex min-h-dvh flex-1 flex-col lg:flex-row">
+          <aside className="border-b bg-card p-4 lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:p-6">
+            <div className="mb-4 flex items-center gap-3 lg:mb-8">
+              <span className="flex size-10 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground">
+                M
+              </span>
+              <div>
+                <p className="text-lg font-bold">MotoStock</p>
+                <p className="text-xs text-muted-foreground">機車庫存管理平台</p>
+              </div>
+            </div>
+
+            <Suspense fallback={<p className="text-sm text-muted-foreground">載入導覽中…</p>}>
+              <AppNavigation />
+            </Suspense>
+            <div className="mt-6 border-t pt-4">
+              <LogoutButton />
+            </div>
+          </aside>
+
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        </div>
+      </AuthGuard>
+    </Suspense>
+  );
+}
