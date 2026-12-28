@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { EmployeePermissionsForm } from "@/components/employee-permissions-form";
 import { CreateVehiclePermission } from "@/components/create-vehicle-permission";
+import { CreateEmployeeForm } from "@/components/create-employee-form";
+import { EmployeeAccountControls } from "@/components/employee-account-controls";
 
 export default function EmployeesPage() {
   return (
@@ -68,7 +70,7 @@ async function EmployeeList() {
 
   const { data: employees, error: employeesError } = await supabase
     .from("shop_members")
-    .select("user_id, display_name, is_active, can_create_vehicle")
+    .select("user_id, display_name, username, is_active, can_create_vehicle")
     .eq("shop_id", membership.shop_id)
     .eq("role", "staff")
     .order("display_name");
@@ -86,35 +88,47 @@ async function EmployeeList() {
   }
 
   return (
-    <section className="mt-6 rounded-xl border bg-card p-6">
-      <h2 className="text-lg font-semibold">{shop.name}</h2>
+    <>
+      <CreateEmployeeForm />
+      <section className="mt-6 rounded-xl border bg-card p-6">
+        <h2 className="text-lg font-semibold">{shop.name}</h2>
 
-      {!employees?.length ? (
-        <p className="mt-4 text-muted-foreground">目前沒有員工。</p>
-      ) : (
-        <ul className="mt-4 divide-y">
-          {employees.map((employee) => (
-            <li key={employee.user_id} className="py-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-medium">{employee.display_name}</h3>
-                <span className="rounded-md bg-muted px-3 py-1 text-sm text-muted-foreground">
-                  {employee.is_active ? "啟用中" : "已停用"}
-                </span>
-              </div>
-              <CreateVehiclePermission
-                shopId={membership.shop_id}
-                userId={employee.user_id}
-                initialCanCreate={employee.can_create_vehicle}
-              />
-              <EmployeePermissionsForm
-                shopId={membership.shop_id}
-                userId={employee.user_id}
-                permissions={(permissions ?? []).filter((row) => row.user_id === employee.user_id)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+        {!employees?.length ? (
+          <p className="mt-4 text-muted-foreground">目前沒有員工。</p>
+        ) : (
+          <ul className="mt-4 divide-y">
+            {employees.map((employee) => (
+              <li key={employee.user_id} className="py-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-medium">{employee.display_name}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      帳號：{employee.username ?? "既有 Email 帳號"}
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-muted px-3 py-1 text-sm text-muted-foreground">
+                    {employee.is_active ? "啟用中" : "已停用"}
+                  </span>
+                </div>
+                <EmployeeAccountControls
+                  userId={employee.user_id}
+                  isActive={employee.is_active}
+                />
+                <CreateVehiclePermission
+                  shopId={membership.shop_id}
+                  userId={employee.user_id}
+                  initialCanCreate={employee.can_create_vehicle}
+                />
+                <EmployeePermissionsForm
+                  shopId={membership.shop_id}
+                  userId={employee.user_id}
+                  permissions={(permissions ?? []).filter((row) => row.user_id === employee.user_id)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }

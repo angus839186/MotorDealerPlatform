@@ -14,5 +14,6 @@
 
 http://localhost:3000
 
-
-
+cd C:\DevProject\MotorDealerPlatform\web
+npm.cmd run dev
+npm.cmd run build

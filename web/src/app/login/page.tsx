@@ -13,8 +13,21 @@ export default function LoginPage() {
     if (isSubmitting) return;
 
     const formData = new FormData(event.currentTarget);
-    const email = String(formData.get("email") ?? "").trim();
+    const account = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+
+    if (
+      !account ||
+      (!account.includes("@") &&
+        !/^[a-z][a-z0-9_]{2,31}$/.test(account.toLowerCase()))
+    ) {
+      setErrorMessage("請輸入有效的登入帳號或 Email。");
+      return;
+    }
+
+    const email = account.includes("@")
+      ? account
+      : `${account.toLowerCase()}@staff.motostock.invalid`;
 
     setErrorMessage("");
     setIsSubmitting(true);
@@ -48,12 +61,16 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div className="space-y-2">
-            <label htmlFor="email" className="text-sm font-medium">Email</label>
+            <label htmlFor="email" className="text-sm font-medium">
+              帳號或 Email
+            </label>
             <input
               id="email"
               name="email"
-              type="email"
+              type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               required
               maxLength={254}
               disabled={isSubmitting}
