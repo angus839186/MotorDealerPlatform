@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { Suspense } from "react";
-import { canCreateVehicle, requireShopAccess } from "@/lib/shop-access";
+import { canCreateVehicle, requireShopAccess, getVehiclePageAccess } from "@/lib/shop-access";
 import { NewInventoryForm } from "@/components/new-inventory-form";
 
 export default function NewInventoryPage() {
@@ -55,6 +55,7 @@ async function NewInventoryContent() {
   );
 
   if (!brands.length || !models.length) {
+
     return (
       <section className="rounded-xl border bg-card p-6">
         <p className="text-muted-foreground">請先由老闆建立啟用的品牌與車型。</p>
@@ -76,7 +77,12 @@ async function NewInventoryContent() {
 
   const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
   const initialDate = `${part("year")}-${part("month")}-${part("day")}`;
+  const canUploadPhotos = (await getVehiclePageAccess("photos")) === "edit";
+  const canEditCosts =
+    (await getVehiclePageAccess("costs")) === "edit";
 
+  const canEditPricing =
+    (await getVehiclePageAccess("pricing")) === "edit";
   return (
     <NewInventoryForm
       shopId={shop.id}
@@ -85,6 +91,9 @@ async function NewInventoryContent() {
       initialDate={initialDate}
       brands={brands}
       models={models}
+      canUploadPhotos={canUploadPhotos}
+      canEditCosts={canEditCosts}
+      canEditPricing={canEditPricing}
     />
   );
 }

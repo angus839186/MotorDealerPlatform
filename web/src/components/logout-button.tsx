@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { LogOut } from "lucide-react";
 
 export function LogoutButton() {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,6 +41,7 @@ export function LogoutButton() {
         disabled={isSubmitting}
         className="min-h-11 w-full"
       >
+        <LogOut aria-hidden="true" className="size-4" />
         {isSubmitting ? "登出中…" : "登出"}
       </Button>
 

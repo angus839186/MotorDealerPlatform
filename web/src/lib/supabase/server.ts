@@ -1,8 +1,8 @@
 import "server-only";
 import { io } from "next/cache";
-
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { getSessionCookieOptions } from "@/lib/supabase/session-cookies";
 
 export async function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -13,6 +13,7 @@ export async function createClient() {
   }
   await io();
   const cookieStore = await cookies();
+  const userAgent = (await headers()).get("user-agent") ?? "";
 
   return createServerClient(url, key, {
     cookies: {
@@ -22,7 +23,11 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
+            cookieStore.set(
+              name,
+              value,
+              getSessionCookieOptions(options, value, userAgent)
+            );
           });
         } catch {
           // Server Component 無法寫入 Cookie，由 Proxy 負責更新。

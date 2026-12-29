@@ -1,21 +1,32 @@
 import { Suspense } from "react";
 import { requireShopAccess } from "@/lib/shop-access";
 import { BrandSettings } from "@/components/brand-settings";
-import { VehicleOptionSettings } from "@/components/vehicle-option-settings";
+import {
+    REGISTRATION_STATUSES,
+    PREPARATION_STATUSES,
+} from "@/lib/vehicle-statuses";
+import { ShopNameSettings } from "@/components/shop-name-settings";
 
 const optionGroups = [
-    { category: "acquisition_source", title: "收購來源" },
-    { category: "registration_status", title: "車籍狀態" },
-    { category: "preparation_status", title: "整備狀態" },
+    {
+        category: "registration_status",
+        title: "車籍狀態",
+        options: REGISTRATION_STATUSES,
+    },
+    {
+        category: "preparation_status",
+        title: "整備狀態",
+        options: PREPARATION_STATUSES,
+    },
 ] as const;
 
 export default function VehicleSettingsPage() {
     return (
         <main className="flex-1 bg-muted/40 p-4 sm:p-8">
             <div className="mx-auto max-w-6xl">
-                <h1 className="text-2xl font-bold">車輛選項設定</h1>
+                <h1 className="text-2xl font-bold">設定</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
-                    維護品牌、車型、收購來源、車籍狀態與整備狀態。
+                    管理車行名稱、品牌與車型，查看系統固定狀態選項。
                 </p>
 
                 <Suspense fallback={<p className="mt-6 text-muted-foreground">載入設定中…</p>}>
@@ -57,18 +68,12 @@ async function VehicleOptions() {
         throw new Error("無法讀取車型設定，請稍後再試。");
     }
 
-    const { data: options, error: optionsError } = await supabase
-        .from("vehicle_options")
-        .select("id, category, name, is_active")
-        .eq("shop_id", shop.id)
-        .order("name");
-
-    if (optionsError) {
-        throw new Error("無法讀取車輛選項，請稍後再試。");
-    }
-
     return (
         <div className="mt-6 space-y-6">
+            <ShopNameSettings
+                shopId={shop.id}
+                initialName={shop.name}
+            />
             <BrandSettings
                 shopId={shop.id}
                 initialBrands={brands ?? []}
@@ -76,13 +81,26 @@ async function VehicleOptions() {
             />
 
             {optionGroups.map((group) => (
-                <VehicleOptionSettings
+                <section
                     key={group.category}
-                    shopId={shop.id}
-                    category={group.category}
-                    title={group.title}
-                    initialOptions={(options ?? []).filter((option) => option.category === group.category)}
-                />
+                    className="rounded-xl border bg-card p-6"
+                >
+                    <h2 className="text-lg font-semibold">{group.title}</h2>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                        系統固定選項，不提供新增、修改或刪除。
+                    </p>
+
+                    <ul className="mt-4 flex flex-wrap gap-2">
+                        {group.options.map((option) => (
+                            <li
+                                key={option}
+                                className="rounded-lg bg-muted px-3 py-2 text-sm"
+                            >
+                                {option}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             ))}
         </div>
     );
