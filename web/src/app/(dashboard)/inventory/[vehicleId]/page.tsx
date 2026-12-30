@@ -9,9 +9,15 @@ import {
     getTaipeiToday,
     getStockAgeLabel,
 } from "@/lib/vehicle-stock-age";
+import { VehiclePhotoGallery } from "@/components/vehicle-photo-gallery";
+import { VehicleAdditionalDetails } from "@/components/vehicle-additional-details";
+import { VehicleDetailHeader } from "@/components/vehicle-detail-header";
 
 type Props = {
     params: Promise<{ vehicleId: string }>;
+    searchParams: Promise<{
+        photoPage?: string | string[];
+    }>;
 };
 
 type VehicleOverviewRow = {
@@ -22,7 +28,10 @@ type VehicleOverviewRow = {
     model: { name: string } | null;
 };
 
-export default function VehicleDetailPage({ params }: Props) {
+export default function VehicleDetailPage({
+    params,
+    searchParams,
+}: Props) {
     return (
         <main className="flex-1 bg-muted/40 p-4 sm:p-8">
             <div className="mx-auto max-w-6xl">
@@ -33,8 +42,6 @@ export default function VehicleDetailPage({ params }: Props) {
                     ← 返回庫存管理
                 </Link>
 
-                <h1 className="mt-4 text-2xl font-bold">車輛詳情</h1>
-
                 <Suspense
                     fallback={
                         <p className="mt-6 text-muted-foreground">
@@ -42,14 +49,20 @@ export default function VehicleDetailPage({ params }: Props) {
                         </p>
                     }
                 >
-                    <VehicleOverview params={params} />
+                    <VehicleOverview
+                        params={params}
+                        searchParams={searchParams}
+                    />
                 </Suspense>
             </div>
         </main>
     );
 }
 
-async function VehicleOverview({ params }: Props) {
+async function VehicleOverview({
+    params,
+    searchParams,
+}: Props) {
     const { supabase, shop } = await requireShopAccess();
 
     if ((await getVehiclePageAccess("basic")) === "none") {
@@ -123,67 +136,86 @@ async function VehicleOverview({ params }: Props) {
     ];
 
     return (
-        <section className="mt-6 rounded-xl border bg-card p-6">
-            <nav
-                aria-label="車輛分頁"
-                className="mb-6 flex gap-2 border-b pb-4"
-            >
-                <span
-                    aria-current="page"
-                    className="inline-flex min-h-11 items-center rounded-lg bg-blue-50 px-4 text-sm font-medium text-blue-700"
+        <>
+            <VehicleDetailHeader vehicle={vehicle} />
+
+            <section className="mt-6 rounded-xl border bg-card p-6">
+                <nav
+                    aria-label="車輛分頁"
+                    className="mb-6 flex gap-2 border-b pb-4"
                 >
-                    概況
-                </span>
-                {canViewCosts && (
-                    <Link
-                        href={`/inventory/${vehicleId}/costs`}
-                        className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm hover:bg-muted"
+                    <span
+                        aria-current="page"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-blue-50 px-4 text-sm font-medium text-blue-700"
                     >
-                        成本
-                    </Link>
-                )}
-                {canViewPricing && (
-                    <Link
-                        href={`/inventory/${vehicleId}/pricing`}
-                        className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm hover:bg-muted"
-                    >
-                        售價
-                    </Link>
-                )}
+                        概況
+                    </span>
+                    {canViewCosts && (
+                        <Link
+                            href={`/inventory/${vehicleId}/costs`}
+                            className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm hover:bg-muted"
+                        >
+                            成本
+                        </Link>
+                    )}
+                    {canViewPricing && (
+                        <Link
+                            href={`/inventory/${vehicleId}/pricing`}
+                            className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm hover:bg-muted"
+                        >
+                            售價
+                        </Link>
+                    )}
+                </nav>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-lg font-semibold">基本資料</h2>
+
+                    {canEditBasic && (
+                        <Link
+                            href={`/inventory/${vehicleId}/edit`}
+                            className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium hover:bg-muted"
+                        >
+                            編輯基本資料
+                        </Link>
+                    )}
+                </div>
+
+                <dl className="mt-6 grid gap-6 sm:grid-cols-2">
+                    {fields.map((field) => (
+                        <div key={field.label} className="border-b pb-4">
+                            <dt className="text-sm text-muted-foreground">
+                                {field.label}
+                            </dt>
+                            <dd className="mt-2 break-words font-medium">
+                                {field.value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <Suspense
+                    fallback={
+                        <p className="mt-6 text-sm text-muted-foreground">
+                            載入選填資料中…
+                        </p>
+                    }
+                >
+                    <VehicleAdditionalDetails vehicleId={vehicleId} />
+                </Suspense>
                 {canViewPhotos && (
-                    <Link
-                        href={`/inventory/${vehicleId}/photos`}
-                        className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm hover:bg-muted"
+                    <Suspense
+                        fallback={
+                            <p className="mt-6 text-sm text-muted-foreground">
+                                載入照片中…
+                            </p>
+                        }
                     >
-                        照片
-                    </Link>
+                        <VehiclePhotoGallery
+                            vehicleId={vehicleId}
+                            searchParams={searchParams}
+                        />
+                    </Suspense>
                 )}
-            </nav>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">基本資料</h2>
-
-                {canEditBasic && (
-                    <Link
-                        href={`/inventory/${vehicleId}/edit`}
-                        className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-medium hover:bg-muted"
-                    >
-                        編輯基本資料
-                    </Link>
-                )}
-            </div>
-
-            <dl className="mt-6 grid gap-6 sm:grid-cols-2">
-                {fields.map((field) => (
-                    <div key={field.label} className="border-b pb-4">
-                        <dt className="text-sm text-muted-foreground">
-                            {field.label}
-                        </dt>
-                        <dd className="mt-2 break-words font-medium">
-                            {field.value}
-                        </dd>
-                    </div>
-                ))}
-            </dl>
-        </section>
+            </section>
+        </>
     );
 }

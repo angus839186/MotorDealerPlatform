@@ -4,10 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { VehiclePhotoUpload } from "@/components/vehicle-photo-upload";
-import {
-  REGISTRATION_STATUSES,
-  PREPARATION_STATUSES,
-} from "@/lib/vehicle-statuses";
+import { REGISTRATION_STATUSES } from "@/lib/vehicle-statuses";
 import { Plus, Trash2 } from "lucide-react";
 
 type Props = {
@@ -71,12 +68,6 @@ export function NewInventoryForm({
       label: "車籍狀態",
       options: REGISTRATION_STATUSES,
       defaultValue: "一般",
-    },
-    {
-      name: "preparation_status",
-      label: "整備狀態",
-      options: PREPARATION_STATUSES,
-      defaultValue: "未整備",
     },
   ] as const;
   const fields: Field[] = [
@@ -145,21 +136,12 @@ export function NewInventoryForm({
     const text = (name: string) => String(formData.get(name) ?? "").trim();
     const modelId = text("model_id");
     const registrationStatus = text("registration_status");
-    const preparationStatus = text("preparation_status");
 
     if (
       registrationStatus &&
       !REGISTRATION_STATUSES.some((status) => status === registrationStatus)
     ) {
       setMessage("請選擇有效的車籍狀態。");
-      return;
-    }
-
-    if (
-      preparationStatus &&
-      !PREPARATION_STATUSES.some((status) => status === preparationStatus)
-    ) {
-      setMessage("請選擇有效的整備狀態。");
       return;
     }
 
@@ -260,7 +242,6 @@ export function NewInventoryForm({
             reinstatement_due_on: text("reinstatement_due_on") || null,
             emissions_due_on: text("emissions_due_on") || null,
             registration_status: registrationStatus || null,
-            preparation_status: preparationStatus || null,
           },
           p_costs: costs,
           p_expected_price: priceText === "" ? null : priceText,
@@ -294,114 +275,62 @@ export function NewInventoryForm({
 
   return (
     <form onSubmit={handleSubmit} className="rounded-xl border bg-card p-6">
-      <h2 className="text-lg font-semibold">基本資料</h2>
-      <p className="mt-2 text-sm text-muted-foreground">以下欄位皆為必填。</p>
+      <section aria-labelledby="vehicle-overview-title">
+        <h2
+          id="vehicle-overview-title"
+          className="text-xl font-semibold"
+        >
+          概況
+        </h2>
 
-      <fieldset disabled={isSaving || isSaved} className="mt-6 grid gap-5 sm:grid-cols-2">
-        <legend className="sr-only">車輛基本資料</legend>
+        <h3 className="mt-6 text-lg font-semibold">
+          基本資料
+        </h3>
+        <p className="mt-2 text-sm text-muted-foreground">以下欄位皆為必填。</p>
 
-        <div className="space-y-2">
-          <label htmlFor="brand_id" className="text-sm font-medium">品牌 *</label>
-          <select
-            id="brand_id"
-            value={brandId}
-            onChange={(event) => setBrandId(event.target.value)}
-            required
-            className={inputClass}
-          >
-            <option value="">請選擇品牌</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>{brand.name}</option>
-            ))}
-          </select>
-        </div>
+        <fieldset disabled={isSaving || isSaved} className="mt-6 grid gap-5 sm:grid-cols-2">
+          <legend className="sr-only">車輛基本資料</legend>
 
-        <div className="space-y-2">
-          <label htmlFor="model_id" className="text-sm font-medium">車型 *</label>
-          <select
-            key={brandId}
-            id="model_id"
-            name="model_id"
-            defaultValue=""
-            required
-            disabled={!brandId || availableModels.length === 0}
-            className={inputClass}
-          >
-            <option value="">請選擇車型</option>
-            {availableModels.map((model) => (
-              <option key={model.id} value={model.id}>{model.name}</option>
-            ))}
-          </select>
-          {brandId && availableModels.length === 0 && (
-            <p className="text-sm text-muted-foreground">此品牌尚無啟用車型，請由老闆先設定。</p>
-          )}
-        </div>
-
-        {fields.filter((field) => field.required).map((field) => (
-          <div key={field.name} className="space-y-2">
-            <label htmlFor={field.name} className="text-sm font-medium">{field.label} *</label>
-            <input
-              id={field.name}
-              name={field.name}
-              type={field.type}
-              min={field.min}
-              max={field.max}
-              step={field.step}
-              defaultValue={field.defaultValue}
+          <div className="space-y-2">
+            <label htmlFor="brand_id" className="text-sm font-medium">品牌 *</label>
+            <select
+              id="brand_id"
+              value={brandId}
+              onChange={(event) => setBrandId(event.target.value)}
               required
               className={inputClass}
-            />
+            >
+              <option value="">請選擇品牌</option>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>{brand.name}</option>
+              ))}
+            </select>
           </div>
-        ))}
 
-      </fieldset>
-      {canUploadPhotos && (
-        <VehiclePhotoUpload
-          shopId={shopId}
-          vehicleId={vehicleId}
-          vehicleSaved={isSaved}
-          disabled={isSaving}
-          onPendingChange={setHasPendingPhotos}
-        />
-      )}
-      <div className="mt-8 border-t pt-6">
-        <h2 className="text-lg font-semibold">選填資料</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          以下欄位可留空，之後再補充。
-        </p>
+          <div className="space-y-2">
+            <label htmlFor="model_id" className="text-sm font-medium">車型 *</label>
+            <select
+              key={brandId}
+              id="model_id"
+              name="model_id"
+              defaultValue=""
+              required
+              disabled={!brandId || availableModels.length === 0}
+              className={inputClass}
+            >
+              <option value="">請選擇車型</option>
+              {availableModels.map((model) => (
+                <option key={model.id} value={model.id}>{model.name}</option>
+              ))}
+            </select>
+            {brandId && availableModels.length === 0 && (
+              <p className="text-sm text-muted-foreground">此品牌尚無啟用車型，請由老闆先設定。</p>
+            )}
+          </div>
 
-        <fieldset
-          disabled={isSaving || isSaved}
-          className="mt-6 grid gap-5 sm:grid-cols-2"
-        >
-          <legend className="sr-only">車輛選填資料</legend>
-          {statusFields.map((field) => (
+          {fields.filter((field) => field.required).map((field) => (
             <div key={field.name} className="space-y-2">
-              <label htmlFor={field.name} className="text-sm font-medium">
-                {field.label}
-              </label>
-
-              <select
-                id={field.name}
-                name={field.name}
-                defaultValue={field.defaultValue}
-                className={inputClass}
-              >
-                <option value="">未設定</option>
-                {field.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-
-          {fields.filter((field) => !field.required).map((field) => (
-            <div key={field.name} className="space-y-2">
-              <label htmlFor={field.name} className="text-sm font-medium">
-                {field.label}
-              </label>
+              <label htmlFor={field.name} className="text-sm font-medium">{field.label} *</label>
               <input
                 id={field.name}
                 name={field.name}
@@ -410,178 +339,295 @@ export function NewInventoryForm({
                 max={field.max}
                 step={field.step}
                 defaultValue={field.defaultValue}
+                required
                 className={inputClass}
               />
             </div>
           ))}
 
-          <div className="space-y-2 sm:col-span-2">
-            <label
-              htmlFor="condition_description"
-              className="text-sm font-medium"
-            >
-              車況及故障描述
-            </label>
-            <textarea
-              id="condition_description"
-              name="condition_description"
-              rows={4}
-              className="w-full rounded-lg border bg-background p-3 text-base"
-            />
-          </div>
-          {canEditCosts && (
-            <div className="space-y-4 border-t pt-5 sm:col-span-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold">成本資料</h3>
+        </fieldset>
+        {canUploadPhotos && (
+          <VehiclePhotoUpload
+            shopId={shopId}
+            vehicleId={vehicleId}
+            vehicleSaved={isSaved}
+            disabled={isSaving}
+            onPendingChange={setHasPendingPhotos}
+          />
+        )}
+        <div className="mt-8 border-t pt-6">
+          <h3 className="text-lg font-semibold">選填資料</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            以下欄位可留空，之後再補充。
+          </p>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11"
-                  onClick={() => {
-                    setCostRows((current) => [
-                      ...current,
-                      {
-                        id: crypto.randomUUID(),
-                        title: "",
-                        amount: "",
-                      },
-                    ]);
-                  }}
+          <fieldset
+            disabled={isSaving || isSaved}
+            className="mt-6 grid gap-5 sm:grid-cols-2"
+          >
+            <legend className="sr-only">車輛選填資料</legend>
+            {statusFields.map((field) => (
+              <div key={field.name} className="space-y-2">
+                <label htmlFor={field.name} className="text-sm font-medium">
+                  {field.label}
+                </label>
+
+                <select
+                  id={field.name}
+                  name={field.name}
+                  defaultValue={field.defaultValue}
+                  className={inputClass}
                 >
-                  <Plus aria-hidden="true" className="size-4" />
-                  新增成本
-                </Button>
+                  <option value="">未設定</option>
+                  {field.options.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+
+            {fields.filter((field) => !field.required).map((field) => (
+              <div key={field.name} className="space-y-2">
+                <label htmlFor={field.name} className="text-sm font-medium">
+                  {field.label}
+                </label>
+                <input
+                  id={field.name}
+                  name={field.name}
+                  type={field.type}
+                  min={field.min}
+                  max={field.max}
+                  step={field.step}
+                  defaultValue={field.defaultValue}
+                  className={inputClass}
+                />
+              </div>
+            ))}
+
+            <div className="space-y-2 sm:col-span-2">
+              <label
+                htmlFor="condition_description"
+                className="text-sm font-medium"
+              >
+                車況及故障描述
+              </label>
+              <textarea
+                id="condition_description"
+                name="condition_description"
+                rows={4}
+                className="w-full rounded-lg border bg-background p-3 text-base"
+              />
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      {canEditCosts && (
+        <fieldset
+          disabled={isSaving || isSaved}
+          aria-labelledby="vehicle-costs-title"
+          className="mt-8 min-w-0 space-y-4 border-t pt-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2
+              id="vehicle-costs-title"
+              className="text-xl font-semibold"
+            >
+              成本
+            </h2>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => {
+                setCostRows((current) => [
+                  ...current,
+                  {
+                    id: crypto.randomUUID(),
+                    title: "",
+                    amount: "",
+                  },
+                ]);
+              }}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              新增成本
+            </Button>
+          </div>
+
+          {costRows.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              尚未填寫成本，可留空。
+            </p>
+          )}
+
+          {costRows.map((row, index) => (
+            <div
+              key={row.id}
+              className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+            >
+              <div className="space-y-2">
+                <label
+                  htmlFor={`cost-title-${row.id}`}
+                  className="text-sm font-medium"
+                >
+                  成本名稱 {index + 1}
+                </label>
+
+                <input
+                  id={`cost-title-${row.id}`}
+                  value={row.title}
+                  required
+                  maxLength={100}
+                  placeholder="例如：收購費、維修費"
+                  className={inputClass}
+                  onChange={(event) => {
+                    const value = event.target.value;
+
+                    setCostRows((current) =>
+                      current.map((item) =>
+                        item.id === row.id
+                          ? { ...item, title: value }
+                          : item
+                      )
+                    );
+                  }}
+                />
               </div>
 
-              {costRows.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  尚未填寫成本，可留空。
-                </p>
-              )}
-
-              {costRows.map((row, index) => (
-                <div
-                  key={row.id}
-                  className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              <div className="space-y-2">
+                <label
+                  htmlFor={`cost-amount-${row.id}`}
+                  className="text-sm font-medium"
                 >
-                  <div className="space-y-2">
-                    <label
-                      htmlFor={`cost-title-${row.id}`}
-                      className="text-sm font-medium"
-                    >
-                      成本名稱 {index + 1}
-                    </label>
-                    <input
-                      id={`cost-title-${row.id}`}
-                      value={row.title}
-                      required
-                      maxLength={100}
-                      placeholder="例如：收購費、維修費"
-                      className={inputClass}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setCostRows((current) =>
-                          current.map((item) =>
-                            item.id === row.id
-                              ? { ...item, title: value }
-                              : item
-                          )
-                        );
-                      }}
-                    />
-                  </div>
+                  金額（元）
+                </label>
 
-                  <div className="space-y-2">
-                    <label
-                      htmlFor={`cost-amount-${row.id}`}
-                      className="text-sm font-medium"
-                    >
-                      金額（元）
-                    </label>
-                    <input
-                      id={`cost-amount-${row.id}`}
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      max="999999999999.99"
-                      step="0.01"
-                      value={row.amount}
-                      required
-                      className={inputClass}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setCostRows((current) =>
-                          current.map((item) =>
-                            item.id === row.id
-                              ? { ...item, amount: value }
-                              : item
-                          )
-                        );
-                      }}
-                    />
-                  </div>
+                <input
+                  id={`cost-amount-${row.id}`}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="999999999999.99"
+                  step="0.01"
+                  value={row.amount}
+                  required
+                  className={inputClass}
+                  onChange={(event) => {
+                    const value = event.target.value;
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-label={`移除第 ${index + 1} 筆成本`}
-                    title="移除成本"
-                    className="min-h-11 min-w-11 self-end text-destructive"
-                    onClick={() => {
-                      setCostRows((current) =>
-                        current.filter((item) => item.id !== row.id)
-                      );
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" className="size-5" />
-                  </Button>
-                </div>
-              ))}
+                    setCostRows((current) =>
+                      current.map((item) =>
+                        item.id === row.id
+                          ? { ...item, amount: value }
+                          : item
+                      )
+                    );
+                  }}
+                />
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={`移除第 ${index + 1} 筆成本`}
+                title="移除成本"
+                className="min-h-11 min-w-11 self-end text-destructive"
+                onClick={() => {
+                  setCostRows((current) =>
+                    current.filter((item) => item.id !== row.id)
+                  );
+                }}
+              >
+                <Trash2 aria-hidden="true" className="size-5" />
+              </Button>
             </div>
-          )}
-
-          {canEditPricing && (
-            <div className="space-y-2 border-t pt-5 sm:col-span-2">
-              <label htmlFor="expected_price" className="text-sm font-medium">
-                預計售價（元）
-              </label>
-              <input
-                id="expected_price"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max="999999999999.99"
-                step="0.01"
-                value={expectedPrice}
-                onChange={(event) => setExpectedPrice(event.target.value)}
-                className={inputClass}
-              />
-              <p className="text-sm text-muted-foreground">
-                可留空；實際成交價將於後續銷售流程另行填寫。
-              </p>
-            </div>
-          )}
+          ))}
         </fieldset>
-      </div>
+      )}
+
+      {canEditPricing && (
+        <fieldset
+          disabled={isSaving || isSaved}
+          aria-labelledby="vehicle-pricing-title"
+          className="mt-8 min-w-0 space-y-3 border-t pt-6"
+        >
+          <h2
+            id="vehicle-pricing-title"
+            className="text-xl font-semibold"
+          >
+            售價
+          </h2>
+
+          <div className="space-y-2">
+            <label
+              htmlFor="expected_price"
+              className="text-sm font-medium"
+            >
+              預計售價（元）
+            </label>
+
+            <input
+              id="expected_price"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="999999999999.99"
+              step="0.01"
+              value={expectedPrice}
+              onChange={(event) =>
+                setExpectedPrice(event.target.value)
+              }
+              className={inputClass}
+            />
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            可留空；實際成交價將於後續銷售流程另行填寫。
+          </p>
+        </fieldset>
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button
           type="submit"
-          disabled={isSaving || isSaved || !brandId || availableModels.length === 0}
+          disabled={
+            isSaving ||
+            isSaved ||
+            !brandId ||
+            availableModels.length === 0
+          }
           className="min-h-11"
         >
-          {isSaving ? "儲存中…" : isSaved ? "已新增" : "新增車輛"}
+          {isSaving
+            ? "儲存中…"
+            : isSaved
+              ? "已新增"
+              : "新增車輛"}
         </Button>
 
         {isSaved && (
-          <Button type="button" variant="outline" disabled={hasPendingPhotos} onClick={() => window.location.reload()} className="min-h-11">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={hasPendingPhotos}
+            onClick={() => window.location.reload()}
+            className="min-h-11"
+          >
             新增下一台
           </Button>
         )}
       </div>
 
-      <p role="status" className="mt-4 text-sm text-muted-foreground">{message}</p>
+      <p
+        role="status"
+        className="mt-4 text-sm text-muted-foreground"
+      >
+        {message}
+      </p>
     </form>
   );
 }

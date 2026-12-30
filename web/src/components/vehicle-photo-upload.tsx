@@ -112,7 +112,8 @@ export function VehiclePhotoUpload({
     setMessage("");
 
     try {
-      const storage = createClient().storage.from("vehicle-photos");
+      const supabase = createClient();
+      const storage = supabase.storage.from("vehicle-photos");
       const folder = `${shopId}/${vehicleId}`;
       let failed = 0;
 
@@ -144,7 +145,16 @@ export function VehiclePhotoUpload({
               throw new Error("無法確認照片上傳結果");
             }
           }
+          const { data: recorded, error: recordError } =
+            await supabase.rpc("record_vehicle_photo_upload", {
+              p_shop_id: shopId,
+              p_vehicle_id: vehicleId,
+              p_file_name: photo.fileName,
+            });
 
+          if (recordError || recorded !== true) {
+            throw new Error("尚未完成照片上傳確認");
+          }
           updateStatus(photo.id, "uploaded");
         } catch {
           failed += 1;
@@ -154,8 +164,8 @@ export function VehiclePhotoUpload({
 
       setMessage(
         failed > 0
-          ? `${failed} 張照片尚未確認上傳成功，請確認網路與照片權限後重試。`
-          : "照片已上傳。"
+          ? `${failed} 張照片尚未完成上傳或編輯者紀錄，請確認網路與照片權限後重試。`
+          : "照片已上傳，最近編輯者已更新。"
       );
     } catch {
       setMessage("無法確認上傳結果，請確認網路後重試。");

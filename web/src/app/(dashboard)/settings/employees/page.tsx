@@ -8,18 +8,22 @@ import { EmployeeAccountControls } from "@/components/employee-account-controls"
 
 export default function EmployeesPage() {
   return (
-    <main className="flex-1 bg-muted/40 p-4 sm:p-8">
-      <div className="mx-auto max-w-6xl">
-        <h1 className="text-2xl font-bold">員工設定</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          管理車行員工與車輛分頁權限。
-        </p>
+    <section>
+      <h2 className="text-lg font-semibold">員工設定</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        管理車行員工與操作權限。
+      </p>
 
-        <Suspense fallback={<p className="mt-6 text-muted-foreground">載入成員資料中…</p>}>
-          <EmployeeList />
-        </Suspense>
-      </div>
-    </main>
+      <Suspense
+        fallback={
+          <p className="mt-6 text-muted-foreground">
+            載入成員資料中…
+          </p>
+        }
+      >
+        <EmployeeList />
+      </Suspense>
+    </section>
   );
 }
 

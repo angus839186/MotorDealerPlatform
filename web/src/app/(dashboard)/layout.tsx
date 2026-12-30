@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { DashboardNavigation } from "@/components/dashboard-navigation";
 import { AuthGuard } from "@/components/auth-guard";
-import { LogoutButton } from "@/components/logout-button";
+import Link from "next/link";
+import { Settings } from "lucide-react";
+import { VehicleNotifications } from "@/components/vehicle-notifications";
 
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
@@ -20,14 +22,25 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 <p className="text-lg font-bold">MotoStock</p>
                 <p className="text-xs text-muted-foreground">機車庫存管理平台</p>
               </div>
+              <div className="ml-auto flex shrink-0 items-center gap-1 lg:hidden">
+                <Suspense fallback={null}>
+                  <VehicleNotifications />
+                </Suspense>
+
+                <Link
+                  href="/settings"
+                  aria-label="開啟設定"
+                  title="設定"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                >
+                  <Settings aria-hidden="true" className="size-5" />
+                </Link>
+              </div>
             </div>
 
             <Suspense fallback={<p className="text-sm text-muted-foreground">載入導覽中…</p>}>
               <DashboardNavigation />
             </Suspense>
-            <div className="mt-4 border-t pt-4">
-              <LogoutButton />
-            </div>
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">

@@ -6,6 +6,7 @@ import {
     requireShopAccess,
 } from "@/lib/shop-access";
 import { VehiclePricingForm } from "@/components/vehicle-pricing-form";
+import { VehicleDetailHeaderLoader } from "@/components/vehicle-detail-header";
 
 type Props = {
     params: Promise<{ vehicleId: string }>;
@@ -54,7 +55,15 @@ export default function VehiclePricingPage({ params }: Props) {
                     ← 返回庫存管理
                 </Link>
 
-                <h1 className="mt-4 text-2xl font-bold">車輛詳情</h1>
+                <Suspense
+                    fallback={
+                        <p className="mt-6 text-sm text-muted-foreground">
+                            載入車輛標題中…
+                        </p>
+                    }
+                >
+                    <VehicleDetailHeaderLoader params={params} />
+                </Suspense>
 
                 <Suspense
                     fallback={
@@ -141,9 +150,6 @@ async function VehiclePricingContent({ params }: Props) {
     const canViewCosts =
         (await getVehiclePageAccess("costs")) !== "none";
 
-    const canViewPhotos =
-        (await getVehiclePageAccess("photos")) !== "none";
-
     return (
         <section className="mt-6 rounded-xl border bg-card p-6">
             <nav
@@ -171,18 +177,20 @@ async function VehiclePricingContent({ params }: Props) {
                 >
                     售價
                 </span>
-
-                {canViewPhotos && (
-                    <Link
-                        href={`/inventory/${vehicleId}/photos`}
-                        className={linkClass}
-                    >
-                        照片
-                    </Link>
-                )}
             </nav>
 
-            <h2 className="text-lg font-semibold">預計售價</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">預計售價</h2>
+
+                {canEditPricing && canViewBasic && (
+                    <Link
+                        href={`/inventory/${vehicleId}/edit#pricing-edit`}
+                        className={linkClass}
+                    >
+                        前往編輯頁
+                    </Link>
+                )}
+            </div>
 
             <p className="mt-6 break-words text-3xl font-semibold tabular-nums">
                 {pricing.expected_price !== null

@@ -6,9 +6,16 @@ import {
     requireShopAccess,
 } from "@/lib/shop-access";
 import { EditInventoryForm } from "@/components/edit-inventory-form";
+import { VehicleAdditionalDetails } from "@/components/vehicle-additional-details";
+import { VehiclePhotoEditor } from "@/components/vehicle-photo-editor";
+import { VehiclePricingEditor } from "@/components/vehicle-pricing-editor";
+import { VehicleCostsEditor } from "@/components/vehicle-costs-editor";
 
 type Props = {
     params: Promise<{ vehicleId: string }>;
+    searchParams: Promise<{
+        costPage?: string | string[];
+    }>;
 };
 
 type VehicleEditRow = {
@@ -20,7 +27,10 @@ type VehicleEditRow = {
     last_edited_at: string | null;
 };
 
-export default function EditInventoryPage({ params }: Props) {
+export default function EditInventoryPage({
+    params,
+    searchParams,
+}: Props) {
     return (
         <main className="flex-1 bg-muted/40 p-4 sm:p-8">
             <div className="mx-auto max-w-4xl">
@@ -41,7 +51,10 @@ export default function EditInventoryPage({ params }: Props) {
                             </p>
                         }
                     >
-                        <EditInventoryContent params={params} />
+                        <EditInventoryContent
+                            params={params}
+                            searchParams={searchParams}
+                        />
                     </Suspense>
                 </div>
             </div>
@@ -49,13 +62,45 @@ export default function EditInventoryPage({ params }: Props) {
     );
 }
 
-async function EditInventoryContent({ params }: Props) {
+async function EditInventoryContent({
+    params,
+    searchParams,
+}: Props) {
     const { supabase, shop } = await requireShopAccess();
 
-    if ((await getVehiclePageAccess("basic")) !== "edit") {
+    const [
+        basicAccess,
+        additionalAccess,
+        photosAccess,
+        pricingAccess,
+        costsAccess,
+    ] = await Promise.all([
+        getVehiclePageAccess("basic"),
+        getVehiclePageAccess("additional"),
+        getVehiclePageAccess("photos"),
+        getVehiclePageAccess("pricing"),
+        getVehiclePageAccess("costs"),
+    ]);
+
+    const canEditBasic = basicAccess === "edit";
+    const canEditAdditional = additionalAccess === "edit";
+    const canEditPhotos = photosAccess === "edit";
+    const canEditPricing = pricingAccess === "edit";
+    const canEditCosts = costsAccess === "edit";
+
+    if (
+        basicAccess === "none" ||
+        (
+            !canEditBasic &&
+            !canEditAdditional &&
+            !canEditPhotos &&
+            !canEditPricing &&
+            !canEditCosts
+        )
+    ) {
         return (
             <p className="rounded-xl border bg-card p-6 text-muted-foreground">
-                此帳號沒有編輯車輛基本資料的權限，請聯絡車行老闆。
+                此帳號沒有編輯車輛資料的權限，請聯絡車行老闆。
             </p>
         );
     }
@@ -124,11 +169,60 @@ async function EditInventoryContent({ params }: Props) {
     );
 
     return (
-        <EditInventoryForm
-            shopId={shop.id}
-            vehicle={vehicle}
-            brands={brands}
-            models={models}
-        />
+        <div className="space-y-6">
+            <h2 className="text-xl font-semibold">概況</h2>
+
+            <p className="text-sm text-muted-foreground">
+                各區資料分別儲存。請先儲存目前修改的區塊，再修改其他區塊。
+            </p>
+
+            {canEditBasic && (
+                <EditInventoryForm
+                    shopId={shop.id}
+                    vehicle={vehicle}
+                    brands={brands}
+                    models={models}
+                />
+            )}
+
+            <div id="additional-edit" className="scroll-mt-6">
+                <VehicleAdditionalDetails
+                    vehicleId={vehicleId}
+                    editVersion={{
+                        lastEditedAt: vehicle.last_edited_at,
+                    }}
+                />
+            </div>
+            {canEditPhotos && (
+                <div id="photos-edit" className="scroll-mt-6">
+                    <VehiclePhotoEditor
+                        shopId={shop.id}
+                        vehicleId={vehicleId}
+                    />
+                </div>
+            )}
+            <Suspense
+                fallback={
+                    <p className="text-sm text-muted-foreground">
+                        載入成本中…
+                    </p>
+                }
+            >
+                <VehicleCostsEditor
+                    vehicleId={vehicleId}
+                    searchParams={searchParams}
+                />
+            </Suspense>
+
+            <Suspense
+                fallback={
+                    <p className="text-sm text-muted-foreground">
+                        載入售價中…
+                    </p>
+                }
+            >
+                <VehiclePricingEditor vehicleId={vehicleId} />
+            </Suspense>
+        </div>
     );
 }

@@ -1,10 +1,7 @@
 import { Suspense } from "react";
 import { requireShopAccess } from "@/lib/shop-access";
 import { BrandSettings } from "@/components/brand-settings";
-import {
-    REGISTRATION_STATUSES,
-    PREPARATION_STATUSES,
-} from "@/lib/vehicle-statuses";
+import { REGISTRATION_STATUSES } from "@/lib/vehicle-statuses";
 import { ShopNameSettings } from "@/components/shop-name-settings";
 
 const optionGroups = [
@@ -13,27 +10,26 @@ const optionGroups = [
         title: "車籍狀態",
         options: REGISTRATION_STATUSES,
     },
-    {
-        category: "preparation_status",
-        title: "整備狀態",
-        options: PREPARATION_STATUSES,
-    },
 ] as const;
 
 export default function VehicleSettingsPage() {
     return (
-        <main className="flex-1 bg-muted/40 p-4 sm:p-8">
-            <div className="mx-auto max-w-6xl">
-                <h1 className="text-2xl font-bold">設定</h1>
-                <p className="mt-2 text-sm text-muted-foreground">
-                    管理車行名稱、品牌與車型，查看系統固定狀態選項。
-                </p>
+        <section>
+            <h2 className="text-lg font-semibold">庫存設定</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+                管理車行名稱、品牌、車型與車籍選項。
+            </p>
 
-                <Suspense fallback={<p className="mt-6 text-muted-foreground">載入設定中…</p>}>
-                    <VehicleOptions />
-                </Suspense>
-            </div>
-        </main>
+            <Suspense
+                fallback={
+                    <p className="mt-6 text-muted-foreground">
+                        載入庫存設定中…
+                    </p>
+                }
+            >
+                <VehicleOptions />
+            </Suspense>
+        </section>
     );
 }
 

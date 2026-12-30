@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { canCreateVehicle, getVehiclePageAccess, requireShopAccess } from "@/lib/shop-access";
-import { PREPARATION_STATUSES } from "@/lib/vehicle-statuses";
 import {
   getTaipeiToday,
   shiftCalendarDate,
@@ -9,6 +8,8 @@ import {
 } from "@/lib/vehicle-stock-age";
 import { InventoryFilterDialog } from "@/components/inventory-filter-dialog";
 import { InventoryVehicleActions } from "@/components/inventory-vehicle-actions";
+import Form from "next/form";
+import { Search } from "lucide-react";
 
 const inventorySortOptions = [
   {
@@ -47,7 +48,22 @@ const inventorySortOptions = [
     column: "acquired_on",
     ascending: false,
   },
+  {
+    value: "price_desc",
+    label: "售價高到低",
+    column: "expected_price",
+    ascending: false,
+  },
+  {
+    value: "price_asc",
+    label: "售價低到高",
+    column: "expected_price",
+    ascending: true,
+  },
 ] as const;
+type InventorySortOption = (typeof inventorySortOptions)[number];
+type InventorySortKey = InventorySortOption["value"];
+
 const stockAgeOptions = [
   { value: "", label: "全部庫齡", minDays: 0, maxDays: null },
   { value: "0_59", label: "0～59 天", minDays: 0, maxDays: 59 },
@@ -65,10 +81,13 @@ type VehicleEditorRow = {
 type SearchParams = {
   page?: string | string[];
   pageSize?: string | string[];
-  preparationStatus?: string | string[];
   brandId?: string | string[];
   sort?: string | string[];
   stockAge?: string | string[];
+  q?: string | string[];
+  listing?: string | string[];
+  minPrice?: string | string[];
+  maxPrice?: string | string[];
 };
 type BrandOption = {
   id: string;
@@ -86,7 +105,7 @@ type VehicleRow = {
   brand: { name: string } | null;
   model: { name: string } | null;
   registration_status: string | null;
-  preparation_status: string | null;
+  expected_price: number | string | null;
 };
 function isVehicleEditorRow(value: unknown): value is VehicleEditorRow {
   if (typeof value !== "object" || value === null) return false;
@@ -148,14 +167,138 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
       </p>
     );
   }
+  const [
+    additionalAccess,
+    pricingAccess,
+    costsAccess,
+    photosAccess,
+  ] = await Promise.all([
+    getVehiclePageAccess("additional"),
+    getVehiclePageAccess("pricing"),
+    getVehiclePageAccess("costs"),
+    getVehiclePageAccess("photos"),
+  ]);
 
+  const canEditVehicle =
+    canEditBasic ||
+    additionalAccess === "edit" ||
+    pricingAccess === "edit" ||
+    costsAccess === "edit" ||
+    photosAccess === "edit";
+
+  const canViewAdditional = additionalAccess !== "none";
+  const canViewPricing = pricingAccess !== "none";
+
+  function additionalValue(
+    value: string | number | null,
+    unit = ""
+  ) {
+    if (!canViewAdditional) return "無權查看";
+    if (value === null) return "未填寫";
+
+    return `${value}${unit}`;
+  }
+
+  function priceLabel(value: string | number | null) {
+    if (!canViewPricing) return "無權查看";
+    if (value === null) return "未設定";
+
+    const match = String(value).match(
+      /^(\d{1,12})(?:\.(\d{1,2}))?$/
+    );
+
+    if (!match) return "價格格式異常";
+
+    const integer = match[1].replace(
+      /\B(?=(\d{3})+(?!\d))/g,
+      ","
+    );
+    const fraction = (match[2] ?? "").replace(/0+$/, "");
+
+    return `NT$ ${integer}${fraction ? `.${fraction}` : ""}`;
+  }
   const params = await searchParams;
+  function normalizePrice(value: unknown): string | null {
+    if (value === undefined) return "";
+    if (typeof value !== "string") return null;
+
+    const text = value.trim();
+    if (text === "") return "";
+
+    return /^\d{1,12}(\.\d{1,2})?$/.test(text) &&
+      Number(text) < 1000000000000
+      ? text
+      : null;
+  }
+
+  const minPrice = canViewPricing
+    ? normalizePrice(params.minPrice)
+    : "";
+
+  const maxPrice = canViewPricing
+    ? normalizePrice(params.maxPrice)
+    : "";
+
+  if (
+    minPrice === null ||
+    maxPrice === null ||
+    (
+      minPrice !== "" &&
+      maxPrice !== "" &&
+      Number(minPrice) > Number(maxPrice)
+    )
+  ) {
+    return (
+      <section className="mt-6 rounded-xl border bg-card p-6">
+        <p role="alert" className="text-sm text-destructive">
+          售價須為非負數、最多兩位小數且小於一兆，最低價不可大於最高價。
+        </p>
+        <Link
+          href="/inventory"
+          className="mt-4 inline-flex min-h-11 items-center text-sm underline"
+        >
+          返回庫存重新設定
+        </Link>
+      </section>
+    );
+  }
+  const listing =
+    params.listing === "listed" ? "listed" : "unlisted";
+  const q =
+    typeof params.q === "string"
+      ? params.q.trim().slice(0, 100)
+      : "";
+
+  const searchPattern = q
+    ? `%${q.replace(/[\\%_]/g, "\\$&")}%`
+    : "";
   const requestedSort =
     typeof params.sort === "string" ? params.sort : "acquired_desc";
 
+  const availableSortOptions = inventorySortOptions.filter(
+    (option) => {
+      if (
+        option.column === "manufacture_year" &&
+        !canViewAdditional
+      ) {
+        return false;
+      }
+
+      if (
+        option.column === "expected_price" &&
+        !canViewPricing
+      ) {
+        return false;
+      }
+
+      return true;
+    }
+  );
+
   const sortOption =
-    inventorySortOptions.find((option) => option.value === requestedSort) ??
-    inventorySortOptions[0];
+    availableSortOptions.find(
+      (option) => option.value === requestedSort
+    ) ?? availableSortOptions[0];
 
   const sortKey = sortOption.value;
   const today = getTaipeiToday();
@@ -193,16 +336,6 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
       ? requestedPageSize
       : 20;
 
-  const rawPreparationStatus =
-    typeof params.preparationStatus === "string"
-      ? params.preparationStatus
-      : "";
-
-  const preparationStatus =
-    rawPreparationStatus === "unset" ||
-      PREPARATION_STATUSES.some((status) => status === rawPreparationStatus)
-      ? rawPreparationStatus
-      : "";
   const { data: brandRows, error: brandsError } = await supabase
     .from("vehicle_brands")
     .select("id, name, is_active")
@@ -222,48 +355,170 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
   const brandId = brands.some((brand) => brand.id === rawBrandId)
     ? rawBrandId
     : "";
-  let countQuery = supabase
-    .from("vehicles")
-    .select("id", { count: "exact", head: true })
-    .eq("shop_id", shop.id);
+  function buildCountQuery(isListed: boolean) {
+    let query = supabase
+      .from("vehicle_inventory")
+      .select("id", { count: "exact", head: true })
+      .eq("shop_id", shop.id)
+      .eq("is_listed", isListed);
 
-  if (preparationStatus === "unset") {
-    countQuery = countQuery.is("preparation_status", null);
-  } else if (preparationStatus) {
-    countQuery = countQuery.eq("preparation_status", preparationStatus);
-  }
-  if (brandId) {
-    countQuery = countQuery.eq("brand_id", brandId);
-  }
-  if (acquiredFrom) {
-    countQuery = countQuery.gte("acquired_on", acquiredFrom);
-  }
-  if (acquiredTo) {
-    countQuery = countQuery.lte("acquired_on", acquiredTo);
-  }
-  const { count, error: countError } = await countQuery;
+    if (brandId) {
+      query = query.eq("brand_id", brandId);
+    }
 
-  if (countError) {
+    if (acquiredFrom) {
+      query = query.gte("acquired_on", acquiredFrom);
+    }
+
+    if (acquiredTo) {
+      query = query.lte("acquired_on", acquiredTo);
+    }
+
+    if (searchPattern) {
+      query = query.ilike("search_text", searchPattern);
+    }
+    if (minPrice !== "") {
+      query = query.gte("expected_price", minPrice);
+    }
+
+    if (maxPrice !== "") {
+      query = query.lte("expected_price", maxPrice);
+    }
+    return query;
+  }
+
+  const [unlistedResult, listedResult] = await Promise.all([
+    buildCountQuery(false),
+    buildCountQuery(true),
+  ]);
+
+  if (unlistedResult.error || listedResult.error) {
     throw new Error("無法讀取庫存數量，請稍後再試。");
   }
 
-  const total = count ?? 0;
+  const unlistedCount = unlistedResult.count ?? 0;
+  const listedCount = listedResult.count ?? 0;
+
+  const total =
+    listing === "listed" ? listedCount : unlistedCount;
+  function listingHref(target: "unlisted" | "listed") {
+    const query = new URLSearchParams({
+      listing: target,
+      page: "1",
+      pageSize: String(pageSize),
+      sort: sortKey,
+    });
+
+    if (q) query.set("q", q);
+    if (brandId) query.set("brandId", brandId);
+    if (stockAge) query.set("stockAge", stockAge);
+    if (typeof minPrice === "string" && minPrice !== "") {
+      query.set("minPrice", minPrice);
+    }
+
+    if (typeof maxPrice === "string" && maxPrice !== "") {
+      query.set("maxPrice", maxPrice);
+    }
+    return `/inventory?${query.toString()}`;
+  }
+
+  const listingTabs = (
+    <nav
+      aria-label="庫存上架分類"
+      className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+    >
+      <Link
+        href={listingHref("unlisted")}
+        aria-current={listing === "unlisted" ? "page" : undefined}
+        className={`flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${listing === "unlisted"
+          ? "bg-card text-foreground shadow-sm"
+          : "text-muted-foreground hover:text-foreground"
+          }`}
+      >
+        未上架
+        <span className="text-xs text-muted-foreground">
+          {unlistedCount}
+        </span>
+      </Link>
+
+      <Link
+        href={listingHref("listed")}
+        aria-current={listing === "listed" ? "page" : undefined}
+        className={`flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors ${listing === "listed"
+          ? "bg-card text-foreground shadow-sm"
+          : "text-muted-foreground hover:text-foreground"
+          }`}
+      >
+        已上架
+        <span className="text-xs text-muted-foreground">
+          {listedCount}
+        </span>
+      </Link>
+    </nav>
+  );
+  const searchForm = (
+    <Form
+      action="/inventory"
+      className="mb-4 flex items-center gap-2 rounded-xl border bg-card p-2"
+    >
+      <input type="hidden" name="page" value="1" />
+      <input type="hidden" name="listing" value={listing} />
+      <input type="hidden" name="pageSize" value={pageSize} />
+      <input type="hidden" name="brandId" value={brandId} />
+      <input type="hidden" name="sort" value={sortKey} />
+      <input type="hidden" name="stockAge" value={stockAge} />
+      <input type="hidden" name="minPrice" value={minPrice} />
+      <input type="hidden" name="maxPrice" value={maxPrice} />
+
+      <Search
+        aria-hidden="true"
+        className="ml-2 size-5 shrink-0 text-muted-foreground"
+      />
+
+      <input
+        key={q}
+        name="q"
+        type="search"
+        aria-label="搜尋車牌、品牌或車型"
+        placeholder="搜尋車牌、品牌、車型"
+        maxLength={100}
+        defaultValue={q}
+        className="min-h-11 min-w-0 flex-1 bg-transparent px-2 outline-none"
+      />
+
+      <button
+        type="submit"
+        className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground"
+      >
+        搜尋
+      </button>
+    </Form>
+  );
 
   if (total === 0) {
     return (
       <section className="mt-6">
+        {searchForm}
+        {listingTabs}
         <InventoryPageSize
+          listing={listing}
           pageSize={pageSize}
-          preparationStatus={preparationStatus}
           brandId={brandId}
           brands={brands}
           sortKey={sortKey}
           stockAge={stockAge}
+          q={q}
+          sortOptions={availableSortOptions}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          canViewPricing={canViewPricing}
         />
         <p className="mt-4 rounded-xl border bg-card p-6 text-muted-foreground">
-          {preparationStatus || brandId || stockAge
+          {q || brandId || stockAge || minPrice !== "" || maxPrice !== ""
             ? "沒有符合條件的車輛。"
-            : "目前尚無庫存資料。"}
+            : listing === "listed"
+              ? "目前沒有已上架車輛。"
+              : "目前沒有未上架車輛。"}
         </p>
       </section>
     );
@@ -277,27 +532,85 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
 
   const from = (page - 1) * pageSize;
 
-  function pageHref(targetPage: number) {
+  function pageHref(
+    targetPage: number,
+    targetSort: InventorySortKey = sortKey
+  ) {
     const query = new URLSearchParams({
       page: String(targetPage),
       pageSize: String(pageSize),
     });
 
-    if (preparationStatus) {
-      query.set("preparationStatus", preparationStatus);
-    }
     if (brandId) {
       query.set("brandId", brandId);
     }
-    query.set("sort", sortKey);
+    query.set("sort", targetSort);
     if (stockAge) {
       query.set("stockAge", stockAge);
     }
+    if (q) {
+      query.set("q", q);
+    }
+    query.set("listing", listing);
+    if (typeof minPrice === "string" && minPrice !== "") {
+      query.set("minPrice", minPrice);
+    }
+
+    if (typeof maxPrice === "string" && maxPrice !== "") {
+      query.set("maxPrice", maxPrice);
+    }
     return `/inventory?${query.toString()}`;
+  }
+  function sortableHeader(
+    label: string,
+    descending: InventorySortKey,
+    ascending: InventorySortKey,
+    enabled = true
+  ) {
+    const isActive =
+      sortKey === descending || sortKey === ascending;
+
+    const isDescending = sortKey === descending;
+
+    const nextSort =
+      isDescending ? ascending : descending;
+
+    return (
+      <th
+        scope="col"
+        aria-sort={
+          isActive
+            ? isDescending
+              ? "descending"
+              : "ascending"
+            : "none"
+        }
+        className="whitespace-nowrap px-4 py-4 font-medium"
+      >
+        {enabled ? (
+          <Link
+            href={pageHref(1, nextSort)}
+            aria-label={`${label}，切換為${nextSort === descending ? "由高到低" : "由低到高"
+              }排序`}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 ${isActive
+              ? "text-blue-700"
+              : "hover:text-foreground"
+              }`}
+          >
+            {label}
+            <span aria-hidden="true">
+              {isActive ? (isDescending ? "↓" : "↑") : "↕"}
+            </span>
+          </Link>
+        ) : (
+          label
+        )}
+      </th>
+    );
   }
 
   let vehicleQuery = supabase
-    .from("vehicles")
+    .from("vehicle_inventory")
     .select(`
       id,
       license_plate,
@@ -306,21 +619,14 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
       manufacture_year,
       displacement_cc,
       mileage_km,
-      brand:vehicle_brands(name),
-      model:vehicle_models(name),
-      registration_status,
-preparation_status
+      brand,
+      model,
+registration_status,
+expected_price
     `)
-    .eq("shop_id", shop.id);
+    .eq("shop_id", shop.id)
+    .eq("is_listed", listing === "listed");
 
-  if (preparationStatus === "unset") {
-    vehicleQuery = vehicleQuery.is("preparation_status", null);
-  } else if (preparationStatus) {
-    vehicleQuery = vehicleQuery.eq(
-      "preparation_status",
-      preparationStatus
-    );
-  }
   if (brandId) {
     vehicleQuery = vehicleQuery.eq("brand_id", brandId);
   }
@@ -329,6 +635,16 @@ preparation_status
   }
   if (acquiredTo) {
     vehicleQuery = vehicleQuery.lte("acquired_on", acquiredTo);
+  }
+  if (searchPattern) {
+    vehicleQuery = vehicleQuery.ilike("search_text", searchPattern);
+  }
+  if (minPrice !== "") {
+    vehicleQuery = vehicleQuery.gte("expected_price", minPrice);
+  }
+
+  if (maxPrice !== "") {
+    vehicleQuery = vehicleQuery.lte("expected_price", maxPrice);
   }
   const { data: vehicles, error } = await vehicleQuery
     .order(sortOption.column, {
@@ -373,17 +689,24 @@ preparation_status
 
   return (
     <section className="mt-6">
+      {searchForm}
+      {listingTabs}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           符合條件共 {total} 筆車輛資料
         </p>
         <InventoryPageSize
+          listing={listing}
           pageSize={pageSize}
-          preparationStatus={preparationStatus}
           brandId={brandId}
           brands={brands}
           sortKey={sortKey}
           stockAge={stockAge}
+          q={q}
+          sortOptions={availableSortOptions}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          canViewPricing={canViewPricing}
         />
       </div>
       <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
@@ -392,16 +715,48 @@ preparation_status
 
           <thead className="border-b bg-muted/50 text-muted-foreground">
             <tr>
-              <th scope="col" className="px-4 py-4 font-medium">車輛</th>
-              <th scope="col" className="px-4 py-4 font-medium">車牌</th>
-              <th scope="col" className="px-4 py-4 font-medium">年份</th>
-              <th scope="col" className="px-4 py-4 font-medium">整備狀態</th>
-              <th scope="col" className="px-4 py-4 font-medium">車籍狀態</th>
-              <th scope="col" className="px-4 py-4 font-medium">收購日</th>
-              <th scope="col" className="px-4 py-4 font-medium">庫齡</th>
+              {sortableHeader(
+                "收購日",
+                "acquired_desc",
+                "acquired_asc"
+              )}
+
+              <th scope="col" className="px-4 py-4 font-medium">
+                車牌
+              </th>
+
+              <th scope="col" className="px-4 py-4 font-medium">
+                車輛
+              </th>
+
+              {sortableHeader(
+                "售價",
+                "price_desc",
+                "price_asc",
+                canViewPricing
+              )}
+
+              <th scope="col" className="px-4 py-4 font-medium">
+                車籍
+              </th>
+
+              {sortableHeader(
+                "年份",
+                "year_desc",
+                "year_asc",
+                canViewAdditional
+              )}
+
+              {sortableHeader(
+                "庫齡",
+                "age_desc",
+                "age_asc"
+              )}
+
               <th scope="col" className="px-4 py-4 font-medium">
                 最近編輯者
               </th>
+
               <th scope="col" className="px-4 py-4 font-medium">
                 操作
               </th>
@@ -411,6 +766,14 @@ preparation_status
           <tbody className="divide-y">
             {(vehicles ?? []).map((vehicle) => (
               <tr key={vehicle.id} className="hover:bg-muted/30">
+                <td className="whitespace-nowrap px-4 py-5">
+                  {vehicle.acquired_on}
+                </td>
+
+                <td className="whitespace-nowrap px-4 py-5 font-semibold">
+                  {vehicle.license_plate}
+                </td>
+
                 <td className="min-w-48 px-4 py-5">
                   <Link
                     href={`/inventory/${vehicle.id}`}
@@ -419,59 +782,42 @@ preparation_status
                     {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
                     {vehicle.model?.name ?? "車型資料不可用"}
                   </Link>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    停放位置：{vehicle.parking_location ?? "未填寫"}
-                  </p>
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-5">
-                  {vehicle.license_plate}
-                </td>
-
-                <td className="whitespace-nowrap px-4 py-5">
-                  {vehicle.manufacture_year ?? "未填寫"}
-                </td>
-
-                <td className="whitespace-nowrap px-4 py-5">
-                  <span
-                    className={`rounded-md px-2 py-1 text-xs font-medium ${vehicle.preparation_status === "已整備"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : vehicle.preparation_status === "未整備"
-                        ? "bg-amber-50 text-amber-700"
-                        : "bg-muted text-muted-foreground"
-                      }`}
-                  >
-                    {vehicle.preparation_status ?? "未設定"}
-                  </span>
+                  {priceLabel(vehicle.expected_price)}
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-5">
                   <span className="rounded-md bg-muted px-2 py-1 text-xs">
-                    {vehicle.registration_status ?? "未設定"}
+                    {additionalValue(vehicle.registration_status)}
                   </span>
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-5">
-                  {vehicle.acquired_on}
+                  {additionalValue(vehicle.manufacture_year)}
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-5">
                   {getStockAgeLabel(vehicle.acquired_on, today)}
                 </td>
+
                 <td className="px-4 py-5">
                   {editorNames.get(vehicle.id) ?? "未紀錄"}
                 </td>
+
                 <td className="min-w-64 px-4 py-5">
                   <InventoryVehicleActions
                     vehicleId={vehicle.id}
                     licensePlate={vehicle.license_plate}
-                    canEdit={canEditBasic}
+                    canEdit={canEditVehicle}
                     shopId={shop.id}
                     canDelete={
                       membership.role === "owner" &&
                       editorVersions.has(vehicle.id)
                     }
                     lastEditedAt={editorVersions.get(vehicle.id) ?? null}
+                    canManageListing={membership.role === "owner"}
                   />
                 </td>
               </tr>
@@ -496,12 +842,12 @@ preparation_status
               <p className="mt-2 break-words text-sm text-muted-foreground">
                 車牌：{vehicle.license_plate}
               </p>
+              <p className="mt-2 text-sm font-medium">
+                預計售價：{priceLabel(vehicle.expected_price)}
+              </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <span className="rounded-md bg-muted px-2 py-1 text-xs">
-                  車籍：{vehicle.registration_status ?? "未設定"}
-                </span>
-                <span className="rounded-md bg-muted px-2 py-1 text-xs">
-                  整備：{vehicle.preparation_status ?? "未設定"}
+                  車籍：{additionalValue(vehicle.registration_status)}
                 </span>
               </div>
             </div>
@@ -515,35 +861,32 @@ preparation_status
                 最近編輯者：{editorNames.get(vehicle.id) ?? "未紀錄"}
               </p>
               <p className="mt-2 break-words text-muted-foreground">
-                停放位置：{vehicle.parking_location ?? "未填寫"}
+                停放位置：{additionalValue(vehicle.parking_location)}
               </p>
             </div>
 
             <div className="text-sm text-muted-foreground">
-              <p>出廠年份：{vehicle.manufacture_year ?? "未填寫"}</p>
+              <p>
+                出廠年份：{additionalValue(vehicle.manufacture_year)}
+              </p>
               <p className="mt-2">
-                排氣量：
-                {vehicle.displacement_cc == null
-                  ? "未填寫"
-                  : `${vehicle.displacement_cc} cc`}
+                排氣量：{additionalValue(vehicle.displacement_cc, " cc")}
                 {" ／ "}
-                里程：
-                {vehicle.mileage_km == null
-                  ? "未填寫"
-                  : `${vehicle.mileage_km} km`}
+                里程：{additionalValue(vehicle.mileage_km, " km")}
               </p>
             </div>
             <div className="border-t pt-4 sm:col-span-2">
               <InventoryVehicleActions
                 vehicleId={vehicle.id}
                 licensePlate={vehicle.license_plate}
-                canEdit={canEditBasic}
+                canEdit={canEditVehicle}
                 shopId={shop.id}
                 canDelete={
                   membership.role === "owner" &&
                   editorVersions.has(vehicle.id)
                 }
                 lastEditedAt={editorVersions.get(vehicle.id) ?? null}
+                canManageListing={membership.role === "owner"}
               />
             </div>
           </li>
@@ -570,29 +913,41 @@ preparation_status
 }
 function InventoryPageSize({
   pageSize,
-  preparationStatus,
   brandId,
   brands,
   sortKey,
   stockAge,
+  q,
+  listing,
+  sortOptions,
+  minPrice,
+  maxPrice,
+  canViewPricing,
 }: {
   pageSize: number;
-  preparationStatus: string;
   brandId: string;
   brands: BrandOption[];
   sortKey: string;
   stockAge: string;
+  q: string;
+  listing: "unlisted" | "listed";
+  sortOptions: ReadonlyArray<InventorySortOption>;
+  minPrice: string;
+  maxPrice: string;
+  canViewPricing: boolean;
 }) {
   return (
     <InventoryFilterDialog formId="inventory-filter-form">
       <form
         id="inventory-filter-form"
-        key={`${pageSize}-${preparationStatus}-${brandId}-${sortKey}-${stockAge}`}
+        key={`${pageSize}-${brandId}-${sortKey}-${stockAge}-${q}-${listing}-${minPrice}-${maxPrice}-${canViewPricing}`}
         action="/inventory"
         method="get"
         className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4"
       >
         <input type="hidden" name="page" value="1" />
+        <input type="hidden" name="q" value={q} />
+        <input type="hidden" name="listing" value={listing} />
         <label htmlFor="inventory-sort" className="text-sm">
           排序
         </label>
@@ -603,7 +958,7 @@ function InventoryPageSize({
           defaultValue={sortKey}
           className="min-h-11 rounded-lg border bg-background px-3 text-base"
         >
-          {inventorySortOptions.map((option) => (
+          {sortOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -626,24 +981,7 @@ function InventoryPageSize({
             </option>
           ))}
         </select>
-        <label htmlFor="inventory-preparation" className="text-sm">
-          整備狀態
-        </label>
 
-        <select
-          id="inventory-preparation"
-          name="preparationStatus"
-          defaultValue={preparationStatus}
-          className="min-h-11 rounded-lg border bg-background px-3 text-base"
-        >
-          <option value="">全部整備狀態</option>
-          {PREPARATION_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-          <option value="unset">未設定</option>
-        </select>
         <label htmlFor="inventory-stock-age" className="text-sm">
           庫齡
         </label>
@@ -660,7 +998,43 @@ function InventoryPageSize({
             </option>
           ))}
         </select>
+        {canViewPricing && (
+          <>
+            <label htmlFor="inventory-min-price" className="text-sm">
+              最低售價
+            </label>
 
+            <input
+              id="inventory-min-price"
+              name="minPrice"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="999999999999.99"
+              step="0.01"
+              defaultValue={minPrice}
+              placeholder="不限"
+              className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base"
+            />
+
+            <label htmlFor="inventory-max-price" className="text-sm">
+              最高售價
+            </label>
+
+            <input
+              id="inventory-max-price"
+              name="maxPrice"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="999999999999.99"
+              step="0.01"
+              defaultValue={maxPrice}
+              placeholder="不限"
+              className="min-h-11 min-w-0 rounded-lg border bg-background px-3 text-base"
+            />
+          </>
+        )}
         <label htmlFor="inventory-page-size" className="text-sm">
           每頁筆數
         </label>

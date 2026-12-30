@@ -49,28 +49,34 @@ export const requireShopAccess = cache(async () => {
   return { supabase, user, membership, shop };
 });
 
-export async function getVehiclePageAccess(pageKey: VehiclePageKey): Promise<AccessLevel> {
-  const { supabase, user, membership, shop } = await requireShopAccess();
+export const getVehiclePageAccess = cache(
+  async (pageKey: VehiclePageKey): Promise<AccessLevel> => {
+    const { supabase, user, membership, shop } =
+      await requireShopAccess();
 
-  if (membership.role === "owner") {
-    return "edit";
+    if (membership.role === "owner") {
+      return "edit";
+    }
+
+    const { data: permission, error } = await supabase
+      .from("member_page_permissions")
+      .select("access_level")
+      .eq("shop_id", shop.id)
+      .eq("user_id", user.id)
+      .eq("page_key", pageKey)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("無法確認分頁權限，請稍後再試。");
+    }
+
+    const level = permission?.access_level;
+
+    return level === "view" || level === "edit"
+      ? level
+      : "none";
   }
-
-  const { data: permission, error } = await supabase
-    .from("member_page_permissions")
-    .select("access_level")
-    .eq("shop_id", shop.id)
-    .eq("user_id", user.id)
-    .eq("page_key", pageKey)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error("無法確認分頁權限，請稍後再試。");
-  }
-
-  const level = permission?.access_level;
-  return level === "view" || level === "edit" ? level : "none";
-}
+);
 
 export async function canCreateVehicle(): Promise<boolean> {
   const { membership } = await requireShopAccess();

@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { Search, Pencil, Trash2, Ellipsis, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { VehicleListingToggle } from "@/components/vehicle-listing-toggle";
 
+type ListingSnapshot = {
+  is_listed: boolean;
+  last_edited_at: string | null;
+};
 type Props = {
   vehicleId: string;
   licensePlate: string;
@@ -12,6 +17,7 @@ type Props = {
   shopId: string;
   canDelete: boolean;
   lastEditedAt: string | null;
+  canManageListing: boolean;
 };
 
 export function InventoryVehicleActions({
@@ -21,6 +27,7 @@ export function InventoryVehicleActions({
   shopId,
   canDelete,
   lastEditedAt,
+  canManageListing,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const dialogId = useId();
@@ -28,6 +35,58 @@ export function InventoryVehicleActions({
   const [isDeleting, setIsDeleting] = useState(false);
   const [needsReload, setNeedsReload] = useState(false);
   const [message, setMessage] = useState("");
+  const listingRequestId = useRef(0);
+
+  const [listing, setListing] =
+    useState<ListingSnapshot | null>(null);
+
+  const [isLoadingListing, setIsLoadingListing] = useState(false);
+  const [listingMessage, setListingMessage] = useState("");
+
+  async function loadListing() {
+    if (!canManageListing) return;
+
+    const currentRequest = ++listingRequestId.current;
+
+    setListing(null);
+    setListingMessage("");
+    setIsLoadingListing(true);
+
+    try {
+      const { data, error } = await createClient()
+        .from("vehicles")
+        .select("is_listed, last_edited_at")
+        .eq("shop_id", shopId)
+        .eq("id", vehicleId)
+        .returns<ListingSnapshot[]>()
+        .maybeSingle();
+
+      if (currentRequest !== listingRequestId.current) return;
+
+      if (
+        error ||
+        !data ||
+        typeof data.is_listed !== "boolean" ||
+        (
+          data.last_edited_at !== null &&
+          typeof data.last_edited_at !== "string"
+        )
+      ) {
+        setListingMessage("無法讀取上架狀態，請重試或重新載入。");
+        return;
+      }
+
+      setListing(data);
+    } catch {
+      if (currentRequest === listingRequestId.current) {
+        setListingMessage("無法讀取上架狀態，請確認網路後重試。");
+      }
+    } finally {
+      if (currentRequest === listingRequestId.current) {
+        setIsLoadingListing(false);
+      }
+    }
+  }
 
   async function handleDelete() {
     if (deleteLock.current || needsReload) return;
@@ -137,8 +196,13 @@ export function InventoryVehicleActions({
           className={linkClass}
           onClick={() => {
             const dialog = dialogRef.current;
+
             if (dialog && !dialog.open) {
               dialog.showModal();
+
+              if (canManageListing) {
+                void loadListing();
+              }
             }
           }}
         >
@@ -172,6 +236,38 @@ export function InventoryVehicleActions({
 
         <div className="grid gap-3 p-5">
           {renderActions(true)}
+
+          {canManageListing && (
+            <div className="mt-2 border-t pt-4">
+              {isLoadingListing ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  載入上架狀態中…
+                </p>
+              ) : listingMessage ? (
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    {listingMessage}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => void loadListing()}
+                    className={linkClass}
+                  >
+                    重新載入上架狀態
+                  </button>
+                </div>
+              ) : listing ? (
+                <VehicleListingToggle
+                  key={`${listing.is_listed}-${listing.last_edited_at ?? "initial"}`}
+                  shopId={shopId}
+                  vehicleId={vehicleId}
+                  initialIsListed={listing.is_listed}
+                  lastEditedAt={listing.last_edited_at}
+                />
+              ) : null}
+            </div>
+          )}
         </div>
       </dialog>
       {message && (

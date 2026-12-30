@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 
-type Category = "acquisition_source" | "registration_status" | "preparation_status";
+type Category = "acquisition_source" | "registration_status";
 
 type VehicleOption = {
   id: string;

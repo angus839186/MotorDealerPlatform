@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, type FormEvent, type ReactNode } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 
 type Props = {
@@ -14,9 +14,45 @@ export function InventoryFilterDialog({ formId, children }: Props) {
   function getForm() {
     return dialogRef.current?.querySelector("form");
   }
+  function clearPriceRangeError() {
+    const maximum = getForm()?.elements.namedItem("maxPrice");
+
+    if (maximum instanceof HTMLInputElement) {
+      maximum.setCustomValidity("");
+    }
+  }
+
+  function validatePriceRange(
+    event: FormEvent<HTMLDialogElement>
+  ) {
+    const form = getForm();
+    if (!form) return;
+
+    const minimum = form.elements.namedItem("minPrice");
+    const maximum = form.elements.namedItem("maxPrice");
+
+    if (
+      !(minimum instanceof HTMLInputElement) ||
+      !(maximum instanceof HTMLInputElement)
+    ) {
+      return;
+    }
+
+    maximum.setCustomValidity("");
+
+    if (
+      minimum.value !== "" &&
+      maximum.value !== "" &&
+      Number(minimum.value) > Number(maximum.value)
+    ) {
+      event.preventDefault();
+      maximum.setCustomValidity("最高售價不可小於最低售價。");
+      maximum.reportValidity();
+    }
+  }
 
   function openDialog() {
-    // 每次開啟都從目前已套用的條件開始
+    clearPriceRangeError();
     getForm()?.reset();
 
     const dialog = dialogRef.current;
@@ -26,11 +62,13 @@ export function InventoryFilterDialog({ formId, children }: Props) {
   }
 
   function cancelChanges() {
+    clearPriceRangeError();
     getForm()?.reset();
     dialogRef.current?.close();
   }
 
   function resetDefaults() {
+    clearPriceRangeError();
     const form = getForm();
     if (!form) return;
 
@@ -40,9 +78,10 @@ export function InventoryFilterDialog({ formId, children }: Props) {
       page: "1",
       sort: "acquired_desc",
       brandId: "",
-      preparationStatus: "",
       stockAge: "",
       pageSize: "20",
+      minPrice: "",
+      maxPrice: "",
     };
 
     Object.entries(defaults).forEach(([name, value]) => {
@@ -75,6 +114,8 @@ export function InventoryFilterDialog({ formId, children }: Props) {
 
       <dialog
         ref={dialogRef}
+        onSubmit={validatePriceRange}
+        onInput={clearPriceRangeError}
         id={`${formId}-dialog`}
         aria-labelledby={`${formId}-title`}
         onCancel={(event) => {
