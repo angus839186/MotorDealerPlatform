@@ -36,7 +36,11 @@ export default function LoginPage() {
 
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
 
       if (error) {
         setErrorMessage(
@@ -46,7 +50,23 @@ export default function LoginPage() {
         );
         return;
       }
+      if (!data.user) {
+        setErrorMessage("無法確認登入帳號，請重新登入。");
+        return;
+      }
 
+      try {
+        localStorage.setItem(
+          `motostock:last-activity:${data.user.id}`,
+          String(Date.now())
+        );
+      } catch {
+        await supabase.auth.signOut({ scope: "local" });
+        setErrorMessage(
+          "無法保存登入資料，請允許網站儲存資料後再登入。"
+        );
+        return;
+      }
       window.location.replace("/");
     } catch {
       setErrorMessage("目前無法登入，請確認網路後重試。");
