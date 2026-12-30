@@ -48,11 +48,31 @@ export const requireShopAccess = cache(async () => {
 
   return { supabase, user, membership, shop };
 });
+const getVehiclePermissionRows = cache(async () => {
+  const { supabase, user, shop } = await requireShopAccess();
 
+  const { data, error } = await supabase
+    .from("member_page_permissions")
+    .select("page_key, access_level")
+    .eq("shop_id", shop.id)
+    .eq("user_id", user.id)
+    .in("page_key", [
+      "basic",
+      "additional",
+      "photos",
+      "costs",
+      "pricing",
+    ]);
+
+  if (error) {
+    throw new Error("無法確認分頁權限，請稍後再試。");
+  }
+
+  return data ?? [];
+});
 export const getVehiclePageAccess = cache(
   async (pageKey: VehiclePageKey): Promise<AccessLevel> => {
-    const { supabase, user, membership, shop } =
-      await requireShopAccess();
+    const { membership } = await requireShopAccess();
 
     if (membership.role === "owner") {
       return "edit";
@@ -65,18 +85,7 @@ export const getVehiclePageAccess = cache(
         ? ["basic", "additional", "photos"]
         : [pageKey];
 
-    const { data: permissions, error } = await supabase
-      .from("member_page_permissions")
-      .select("page_key, access_level")
-      .eq("shop_id", shop.id)
-      .eq("user_id", user.id)
-      .in("page_key", pageKeys);
-
-    if (error) {
-      throw new Error("無法確認分頁權限，請稍後再試。");
-    }
-
-    const rows = permissions ?? [];
+    const rows = await getVehiclePermissionRows();
 
     const canEdit = pageKeys.every((key) =>
       rows.some(

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { ImagePlus, Upload } from "lucide-react";
 
 type Photo = {
   id: string;
@@ -32,6 +33,7 @@ export function VehiclePhotoUpload({
   const [isUploading, setIsUploading] = useState(false);
   const [message, setMessage] = useState("");
   const previewUrls = useRef(new Set<string>());
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const hasPending = photos.some((photo) => photo.status !== "uploaded");
 
@@ -183,22 +185,33 @@ export function VehiclePhotoUpload({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <label
-          htmlFor={`vehicle-photos-${vehicleId}`}
-          className="text-sm font-medium"
-        >
-          選擇照片，可一次選取多張
-        </label>
+      <div className="space-y-3">
         <input
+          ref={fileInputRef}
           id={`vehicle-photos-${vehicleId}`}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
           disabled={disabled || isUploading}
           onChange={handleSelection}
-          className="block w-full text-sm"
+          aria-label="選擇車輛圖片"
+          className="hidden"
         />
+
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled || isUploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="min-h-11 gap-2 border-blue-200 px-4 text-blue-700 hover:bg-blue-50"
+        >
+          <ImagePlus aria-hidden="true" className="size-5" />
+          新增圖片
+        </Button>
+
+        <p className="text-sm text-muted-foreground">
+          可一次選取多張，選取後會顯示縮圖。
+        </p>
       </div>
 
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -251,7 +264,8 @@ export function VehiclePhotoUpload({
         disabled={disabled || !vehicleSaved || isUploading || !hasPending}
         onClick={handleUpload}
       >
-        {isUploading ? "上傳中…" : "上傳照片／重試"}
+        <Upload aria-hidden="true" className="size-4" />
+        {isUploading ? "上傳中…" : "上傳圖片／重試"}
       </Button>
 
       {hasPending && (
