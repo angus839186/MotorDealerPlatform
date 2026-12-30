@@ -37,7 +37,7 @@ export function CreateVehiclePermission({ shopId, userId, initialCanCreate }: Pr
       }
 
       setCanCreate(data.can_create_vehicle);
-      setMessage("新增車輛權限已儲存。");
+      setMessage("新增車輛開關已儲存，員工仍需具備概況可編輯權限。");
     } catch {
       setMessage("無法確認更新結果，請確認網路並重新整理後檢查。");
     } finally {
@@ -57,8 +57,9 @@ export function CreateVehiclePermission({ shopId, userId, initialCanCreate }: Pr
         />
         允許新增車輛
       </label>
-      <p className="mt-1 text-xs text-muted-foreground">
-        此開關變更後立即儲存，與下方分頁權限分開。
+      <p className="mt-1 text-xs leading-6 text-muted-foreground">
+        此開關變更後立即儲存。員工必須同時具備下方「概況：可編輯」權限，
+        才能新增車輛；成本與售價依各自權限決定是否能填寫。
       </p>
       <p role="status" className="mt-2 text-sm text-muted-foreground">
         {isSaving ? "儲存中…" : message}

@@ -9,7 +9,7 @@ import {
 import { InventoryFilterDialog } from "@/components/inventory-filter-dialog";
 import { InventoryVehicleActions } from "@/components/inventory-vehicle-actions";
 import Form from "next/form";
-import { Search } from "lucide-react";
+import { Search, ChevronDown } from "lucide-react";
 
 const inventorySortOptions = [
   {
@@ -770,18 +770,18 @@ expected_price
                   {vehicle.acquired_on}
                 </td>
 
-                <td className="whitespace-nowrap px-4 py-5 font-semibold">
-                  {vehicle.license_plate}
-                </td>
-
-                <td className="min-w-48 px-4 py-5">
+                <td className="whitespace-nowrap px-4 py-5">
                   <Link
                     href={`/inventory/${vehicle.id}`}
-                    className="inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline"
+                    className="inline-flex min-h-11 items-center rounded-md font-semibold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
-                    {vehicle.model?.name ?? "車型資料不可用"}
+                    {vehicle.license_plate}
                   </Link>
+                </td>
+
+                <td className="min-w-48 px-4 py-5 font-medium">
+                  {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
+                  {vehicle.model?.name ?? "車型資料不可用"}
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-5">
@@ -826,69 +826,114 @@ expected_price
         </table>
       </div>
 
-      <ul className="divide-y rounded-xl border bg-card lg:hidden">
+      <ul className="grid gap-3 lg:hidden">
         {(vehicles ?? []).map((vehicle) => (
-          <li key={vehicle.id} className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <li
+            key={vehicle.id}
+            className="min-w-0 rounded-xl border bg-card p-4 sm:p-5"
+          >
             <div className="min-w-0">
-              <h2 className="break-words font-semibold">
+              <h2>
                 <Link
                   href={`/inventory/${vehicle.id}`}
-                  className="inline-flex min-h-11 items-center text-blue-700 hover:underline"
+                  className="inline-flex min-h-11 max-w-full items-center rounded-md break-words text-lg font-bold text-blue-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
-                  {vehicle.model?.name ?? "車型資料不可用"}
+                  {vehicle.license_plate}
                 </Link>
               </h2>
-              <p className="mt-2 break-words text-sm text-muted-foreground">
-                車牌：{vehicle.license_plate}
+
+              <p className="break-words text-sm text-muted-foreground">
+                {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
+                {vehicle.model?.name ?? "車型資料不可用"}
               </p>
-              <p className="mt-2 text-sm font-medium">
-                預計售價：{priceLabel(vehicle.expected_price)}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span className="rounded-md bg-muted px-2 py-1 text-xs">
-                  車籍：{additionalValue(vehicle.registration_status)}
+
+              <p className="mt-3 text-sm">
+                <span className="text-muted-foreground">
+                  預計售價
                 </span>
+                <span className="ml-2 font-semibold">
+                  {priceLabel(vehicle.expected_price)}
+                </span>
+              </p>
+            </div>
+
+            <details className="group mt-4 border-t">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md py-3 text-sm font-medium text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">
+                  展開資料與操作
+                </span>
+
+                <span className="hidden group-open:inline">
+                  收合資料與操作
+                </span>
+
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                />
+              </summary>
+
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-4 pt-2 text-sm">
+                {[
+                  {
+                    label: "車籍",
+                    value: additionalValue(vehicle.registration_status),
+                  },
+                  {
+                    label: "收購日",
+                    value: vehicle.acquired_on,
+                  },
+                  {
+                    label: "庫齡",
+                    value: getStockAgeLabel(vehicle.acquired_on, today),
+                  },
+                  {
+                    label: "最近編輯者",
+                    value: editorNames.get(vehicle.id) ?? "未紀錄",
+                  },
+                  {
+                    label: "停放位置",
+                    value: additionalValue(vehicle.parking_location),
+                  },
+                  {
+                    label: "出廠年份",
+                    value: additionalValue(vehicle.manufacture_year),
+                  },
+                  {
+                    label: "排氣量",
+                    value: additionalValue(vehicle.displacement_cc, " cc"),
+                  },
+                  {
+                    label: "里程",
+                    value: additionalValue(vehicle.mileage_km, " km"),
+                  },
+                ].map((field) => (
+                  <div key={field.label} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      {field.label}
+                    </dt>
+                    <dd className="mt-1 break-words font-medium">
+                      {field.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <div className="mt-5 border-t pt-4">
+                <InventoryVehicleActions
+                  vehicleId={vehicle.id}
+                  licensePlate={vehicle.license_plate}
+                  canEdit={canEditVehicle}
+                  shopId={shop.id}
+                  canDelete={
+                    membership.role === "owner" &&
+                    editorVersions.has(vehicle.id)
+                  }
+                  lastEditedAt={editorVersions.get(vehicle.id) ?? null}
+                  canManageListing={membership.role === "owner"}
+                />
               </div>
-            </div>
-
-            <div className="text-sm">
-              <p>收購日：{vehicle.acquired_on}</p>
-              <p className="mt-2">
-                庫齡：{getStockAgeLabel(vehicle.acquired_on, today)}
-              </p>
-              <p className="mt-2 text-sm">
-                最近編輯者：{editorNames.get(vehicle.id) ?? "未紀錄"}
-              </p>
-              <p className="mt-2 break-words text-muted-foreground">
-                停放位置：{additionalValue(vehicle.parking_location)}
-              </p>
-            </div>
-
-            <div className="text-sm text-muted-foreground">
-              <p>
-                出廠年份：{additionalValue(vehicle.manufacture_year)}
-              </p>
-              <p className="mt-2">
-                排氣量：{additionalValue(vehicle.displacement_cc, " cc")}
-                {" ／ "}
-                里程：{additionalValue(vehicle.mileage_km, " km")}
-              </p>
-            </div>
-            <div className="border-t pt-4 sm:col-span-2">
-              <InventoryVehicleActions
-                vehicleId={vehicle.id}
-                licensePlate={vehicle.license_plate}
-                canEdit={canEditVehicle}
-                shopId={shop.id}
-                canDelete={
-                  membership.role === "owner" &&
-                  editorVersions.has(vehicle.id)
-                }
-                lastEditedAt={editorVersions.get(vehicle.id) ?? null}
-                canManageListing={membership.role === "owner"}
-              />
-            </div>
+            </details>
           </li>
         ))}
       </ul>

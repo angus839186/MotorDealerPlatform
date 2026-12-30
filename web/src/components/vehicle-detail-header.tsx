@@ -22,38 +22,36 @@ export function VehicleDetailHeader({
   vehicle: VehicleHeaderRow;
 }) {
   return (
-    <header className="mt-6 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-center">
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">
-          車牌
-        </p>
-        <h1 className="mt-1 break-words text-3xl font-bold tracking-tight sm:text-4xl">
-          {vehicle.license_plate}
-        </h1>
-      </div>
+    <header className="mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground">
+            車牌
+          </p>
 
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">
-          品牌／車型
-        </p>
-        <p className="mt-1 break-words text-lg font-semibold">
-          {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
-          {vehicle.model?.name ?? "車型資料不可用"}
-        </p>
-      </div>
+          <h1 className="mt-1 break-words text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            {vehicle.license_plate}
+          </h1>
 
-      <div>
-        <p className="text-sm text-muted-foreground">
-          收購日期
-        </p>
-        <p className="mt-1 font-medium tabular-nums">
-          {vehicle.acquired_on}
-        </p>
-      </div>
+          <p className="mt-2 break-words text-base font-medium text-slate-600">
+            {vehicle.brand?.name ?? "品牌資料不可用"}{" "}
+            {vehicle.model?.name ?? "車型資料不可用"}
+          </p>
 
-      <Suspense fallback={null}>
-        <VehicleListingControl vehicleId={vehicle.id} />
-      </Suspense>
+          <dl className="mt-4 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+            <dt className="text-muted-foreground">
+              收購日期
+            </dt>
+            <dd className="font-medium tabular-nums">
+              {vehicle.acquired_on}
+            </dd>
+          </dl>
+        </div>
+
+        <Suspense fallback={null}>
+          <VehicleListingControl vehicleId={vehicle.id} />
+        </Suspense>
+      </div>
     </header>
   );
 }

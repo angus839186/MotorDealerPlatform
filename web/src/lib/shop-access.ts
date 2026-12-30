@@ -58,28 +58,58 @@ export const getVehiclePageAccess = cache(
       return "edit";
     }
 
-    const { data: permission, error } = await supabase
+    const pageKeys =
+      pageKey === "basic" ||
+        pageKey === "additional" ||
+        pageKey === "photos"
+        ? ["basic", "additional", "photos"]
+        : [pageKey];
+
+    const { data: permissions, error } = await supabase
       .from("member_page_permissions")
-      .select("access_level")
+      .select("page_key, access_level")
       .eq("shop_id", shop.id)
       .eq("user_id", user.id)
-      .eq("page_key", pageKey)
-      .maybeSingle();
+      .in("page_key", pageKeys);
 
     if (error) {
       throw new Error("無法確認分頁權限，請稍後再試。");
     }
 
-    const level = permission?.access_level;
+    const rows = permissions ?? [];
 
-    return level === "view" || level === "edit"
-      ? level
-      : "none";
+    const canEdit = pageKeys.every((key) =>
+      rows.some(
+        (row) =>
+          row.page_key === key &&
+          row.access_level === "edit"
+      )
+    );
+
+    if (canEdit) return "edit";
+
+    const canView = pageKeys.every((key) =>
+      rows.some(
+        (row) =>
+          row.page_key === key &&
+          (
+            row.access_level === "view" ||
+            row.access_level === "edit"
+          )
+      )
+    );
+
+    return canView ? "view" : "none";
   }
 );
 
 export async function canCreateVehicle(): Promise<boolean> {
   const { membership } = await requireShopAccess();
 
-  return membership.role === "owner" || membership.can_create_vehicle === true;
+  if (membership.role === "owner") return true;
+
+  return (
+    membership.can_create_vehicle === true &&
+    (await getVehiclePageAccess("basic")) === "edit"
+  );
 }

@@ -6,6 +6,8 @@ import {
   getVehiclePageAccess,
   requireShopAccess,
 } from "@/lib/shop-access";
+import { VehiclePhotoDeleteButton } from "@/components/vehicle-photo-delete-button";
+import { VehiclePhotoDeletionRecovery } from "@/components/vehicle-photo-deletion-recovery";
 
 type Props = {
   vehicleId: string;
@@ -107,7 +109,9 @@ export async function VehiclePhotoGallery({
           </a>
         </div>
       </div>
-
+      {photosAccess === "edit" && (
+        <VehiclePhotoDeletionRecovery vehicleId={vehicleId} />
+      )}
       {visibleFiles.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">
           此頁沒有可查看的照片。
@@ -136,6 +140,17 @@ export async function VehiclePhotoGallery({
                   照片載入失敗，請重新整理。
                 </p>
               )}
+
+              {photosAccess === "edit" &&
+                visibleFiles[index] &&
+                photo.path ===
+                `${folder}/${visibleFiles[index].name}` && (
+                  <VehiclePhotoDeleteButton
+                    shopId={shop.id}
+                    vehicleId={vehicleId}
+                    fileName={visibleFiles[index].name}
+                  />
+                )}
             </li>
           ))}
         </ul>
