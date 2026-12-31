@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { usePathname } from "next/navigation";
 import { Bell, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -59,14 +66,18 @@ export function VehicleNotificationsDialog({
   shopId: string;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const requestId = useRef(0);
   const dialogId = useId();
+  const pathname = usePathname();
 
   const [items, setItems] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [notificationCount, setNotificationCount] =
+    useState<number | null>(null);
 
-  async function loadNotifications() {
+  const loadNotifications = useCallback(async () => {
     const currentRequest = ++requestId.current;
 
     setIsLoading(true);
@@ -88,13 +99,16 @@ export function VehicleNotificationsDialog({
         !Array.isArray(data) ||
         !data.every(isNotification)
       ) {
+        setNotificationCount(null);
         setMessage("無法讀取通知，請重試或確認權限。");
         return;
       }
 
       setItems(data);
+      setNotificationCount(data.length);
     } catch {
       if (currentRequest === requestId.current) {
+        setNotificationCount(null);
         setMessage("無法讀取通知，請確認網路後重試。");
       }
     } finally {
@@ -102,7 +116,65 @@ export function VehicleNotificationsDialog({
         setIsLoading(false);
       }
     }
-  }
+  }, [shopId]);
+
+  useEffect(() => {
+    let lastRefresh = 0;
+
+    function refreshVisibleNotifications() {
+      if (
+        document.hidden ||
+        !buttonRef.current?.getClientRects().length ||
+        dialogRef.current?.open
+      ) {
+        return;
+      }
+
+      const now = Date.now();
+
+      // 合併短時間內重複觸發的視窗／可見性事件。
+      if (now - lastRefresh < 10_000) return;
+
+      lastRefresh = now;
+      void loadNotifications();
+    }
+
+    refreshVisibleNotifications();
+
+    const media = window.matchMedia("(min-width: 1024px)");
+
+    window.addEventListener("focus", refreshVisibleNotifications);
+    document.addEventListener(
+      "visibilitychange",
+      refreshVisibleNotifications
+    );
+    media.addEventListener(
+      "change",
+      refreshVisibleNotifications
+    );
+
+    const timer = window.setInterval(
+      refreshVisibleNotifications,
+      60_000
+    );
+
+    return () => {
+      requestId.current += 1;
+      window.clearInterval(timer);
+      window.removeEventListener(
+        "focus",
+        refreshVisibleNotifications
+      );
+      document.removeEventListener(
+        "visibilitychange",
+        refreshVisibleNotifications
+      );
+      media.removeEventListener(
+        "change",
+        refreshVisibleNotifications
+      );
+    };
+  }, [pathname, loadNotifications]);
 
   function openDialog() {
     const dialog = dialogRef.current;
@@ -123,15 +195,40 @@ export function VehicleNotificationsDialog({
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
-        aria-label="開啟期限通知"
-        title="期限通知"
+        aria-label={
+          notificationCount === null
+            ? "開啟期限通知，數量尚未確認"
+            : `開啟期限通知，共 ${notificationCount} 項`
+        }
+        title={
+          notificationCount === null
+            ? "期限通知，數量尚未確認"
+            : `期限通知：${notificationCount} 項`
+        }
         aria-haspopup="dialog"
         aria-controls={dialogId}
         onClick={openDialog}
-        className="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+        className="relative flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
       >
         <Bell aria-hidden="true" className="size-5" />
+
+        <span
+          aria-hidden="true"
+          className={`absolute top-0 right-0 flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold ring-2 ring-white ${notificationCount !== null && notificationCount > 0
+              ? "bg-red-600 text-white"
+              : "bg-slate-200 text-slate-600"
+            }`}
+        >
+          {notificationCount === null
+            ? isLoading
+              ? "…"
+              : "—"
+            : notificationCount > 99
+              ? "99+"
+              : notificationCount}
+        </span>
       </button>
 
       <dialog
@@ -208,11 +305,10 @@ export function VehicleNotificationsDialog({
                         </p>
 
                         <span
-                          className={`rounded-md px-2 py-1 text-xs font-medium ${
-                            item.days_remaining <= 0
-                              ? "bg-red-50 text-red-700"
-                              : "bg-amber-50 text-amber-700"
-                          }`}
+                          className={`rounded-md px-2 py-1 text-xs font-medium ${item.days_remaining <= 0
+                            ? "bg-red-50 text-red-700"
+                            : "bg-amber-50 text-amber-700"
+                            }`}
                         >
                           {deadlineLabel(item.days_remaining)}
                         </span>
