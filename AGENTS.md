@@ -14,6 +14,6 @@
 
 http://localhost:3000
 
-cd C:\DevProject\MotorDealerPlatform\web
+cd C:\DevProject\MotoStock\web
 npm.cmd run dev
 npm.cmd run build
