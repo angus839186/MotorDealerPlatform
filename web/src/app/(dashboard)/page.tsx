@@ -63,13 +63,15 @@ async function HomeContent() {
     await Promise.all([
       supabase
         .from("vehicle_inventory")
-        .select("id", { count: "exact", head: true })
+        .select("id", { count: "exact" })
+        .limit(1)
         .eq("shop_id", shop.id)
         .eq("is_listed", false),
 
       supabase
         .from("vehicle_inventory")
-        .select("id", { count: "exact", head: true })
+        .select("id", { count: "exact" })
+        .limit(1)
         .eq("shop_id", shop.id)
         .eq("is_listed", true),
 
@@ -99,6 +101,21 @@ async function HomeContent() {
     unlistedCount < 0 ||
     listedCount < 0
   ) {
+    console.error("[MotoStock] Inventory summary failed", {
+      unlisted: {
+        status: unlistedResult.status,
+        count: unlistedResult.count,
+        errorCode: unlistedResult.error?.code ?? null,
+        errorMessage: unlistedResult.error?.message ?? null,
+      },
+      listed: {
+        status: listedResult.status,
+        count: listedResult.count,
+        errorCode: listedResult.error?.code ?? null,
+        errorMessage: listedResult.error?.message ?? null,
+      },
+    });
+
     throw new Error("無法讀取庫存統計，請稍後再試。");
   }
 
