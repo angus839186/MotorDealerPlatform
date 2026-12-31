@@ -15,10 +15,12 @@ type Props = {
   showEmployeeSettings?: boolean;
   showVehicleSettings?: boolean;
   showCreateVehicle?: boolean;
+  showSales?: boolean;
 };
 
 export function AppNavigation({
   showCreateVehicle = true,
+  showSales = false,
 }: Props) {
   const pathname = usePathname();
 
@@ -48,8 +50,8 @@ export function AppNavigation({
       href: "/sales",
       label: "銷售",
       icon: ShoppingBag,
-      visible: true,
-      enabled: false,
+      visible: showSales,
+      enabled: true,
     },
     {
       href: "/analytics",

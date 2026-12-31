@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { Search, Pencil, Trash2, Ellipsis, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { VehicleListingToggle } from "@/components/vehicle-listing-toggle";
+import { RegisterVehicleSaleForm } from "@/components/register-vehicle-sale-form";
 
 type ListingSnapshot = {
   is_listed: boolean;
@@ -18,6 +19,7 @@ type Props = {
   canDelete: boolean;
   lastEditedAt: string | null;
   canManageListing: boolean;
+  canRegisterSale: boolean;
 };
 
 export function InventoryVehicleActions({
@@ -28,6 +30,7 @@ export function InventoryVehicleActions({
   canDelete,
   lastEditedAt,
   canManageListing,
+  canRegisterSale,
 }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const dialogId = useId();
@@ -236,6 +239,14 @@ export function InventoryVehicleActions({
 
         <div className="grid gap-3 p-5">
           {renderActions(true)}
+          {canRegisterSale && (
+            <RegisterVehicleSaleForm
+              shopId={shopId}
+              vehicleId={vehicleId}
+              licensePlate={licensePlate}
+              lastEditedAt={lastEditedAt}
+            />
+          )}
 
           {canManageListing && (
             <div className="mt-2 border-t pt-4">

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import {
   canCreateVehicle,
   requireShopAccess,
+  getSalesPageAccess,
 } from "@/lib/shop-access";
 import { AppNavigation } from "@/components/app-navigation";
 import { VehicleNotifications } from "@/components/vehicle-notifications";
@@ -9,7 +10,10 @@ import { VehicleNotifications } from "@/components/vehicle-notifications";
 export async function DashboardNavigation() {
   const { membership, shop } = await requireShopAccess();
   const isOwner = membership.role === "owner";
-  const showCreateVehicle = await canCreateVehicle();
+  const [showCreateVehicle, salesAccess] = await Promise.all([
+    canCreateVehicle(),
+    getSalesPageAccess(),
+  ]);
 
   return (
     <>
@@ -34,6 +38,7 @@ export async function DashboardNavigation() {
         showEmployeeSettings={isOwner}
         showVehicleSettings={isOwner}
         showCreateVehicle={showCreateVehicle}
+        showSales={salesAccess !== "none"}
       />
     </>
   );

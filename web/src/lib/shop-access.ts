@@ -122,3 +122,30 @@ export async function canCreateVehicle(): Promise<boolean> {
     (await getVehiclePageAccess("basic")) === "edit"
   );
 }
+export const getSalesPageAccess = cache(
+  async (): Promise<AccessLevel> => {
+    const { supabase, user, membership, shop } =
+      await requireShopAccess();
+
+    if (membership.role === "owner") {
+      return "edit";
+    }
+
+    const { data, error } = await supabase
+      .from("member_page_permissions")
+      .select("access_level")
+      .eq("shop_id", shop.id)
+      .eq("user_id", user.id)
+      .eq("page_key", "sales")
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("無法確認銷售權限，請稍後再試。");
+    }
+
+    return data?.access_level === "edit" ||
+      data?.access_level === "view"
+      ? data.access_level
+      : "none";
+  }
+);

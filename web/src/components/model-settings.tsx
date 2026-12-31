@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { Trash2 } from "lucide-react";
 
 export type VehicleModel = {
   id: string;
@@ -23,6 +24,8 @@ export function ModelSettings({ shopId, brandId, isBrandActive, initialModels }:
   const [name, setName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,6 +98,100 @@ export function ModelSettings({ shopId, brandId, isBrandActive, initialModels }:
       setIsSaving(false);
     }
   }
+  async function handleRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving || !editingId) return;
+
+    const trimmedName = editingName.trim();
+
+    if (!trimmedName || trimmedName.length > 100) {
+      setMessage("車型名稱須為 1～100 字。");
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("vehicle_models")
+        .update({ name: trimmedName })
+        .eq("shop_id", shopId)
+        .eq("brand_id", brandId)
+        .eq("id", editingId)
+        .select("id, brand_id, name, is_active")
+        .single();
+
+      if (error || !data) {
+        setMessage(
+          error?.code === "23505"
+            ? "此品牌已有相同車型名稱，請使用其他名稱。"
+            : "無法確認修改結果，請重新整理後檢查。"
+        );
+        return;
+      }
+
+      setModels((current) =>
+        current.map((item) => item.id === data.id ? data : item)
+      );
+      setEditingId(null);
+      setEditingName("");
+      setMessage("車型名稱已更新，既有車輛也會顯示新名稱。");
+    } catch {
+      setMessage("無法確認修改結果，請確認網路並重新整理後檢查。");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+  async function handleDelete(model: VehicleModel) {
+    if (isSaving) return;
+
+    const confirmed = window.confirm(
+      `確定刪除車型「${model.name}」？此操作無法復原，已被車輛使用的車型將無法刪除。`
+    );
+
+    if (!confirmed) return;
+
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("vehicle_models")
+        .delete()
+        .eq("shop_id", shopId)
+        .eq("brand_id", brandId)
+        .eq("id", model.id)
+        .select("id")
+        .single();
+
+      if (error || !data) {
+        setMessage(
+          error?.code === "23503"
+            ? "此車型仍被車輛使用，無法刪除，請改用停用。"
+            : "無法確認刪除結果，請重新整理後檢查。"
+        );
+        return;
+      }
+
+      setModels((current) =>
+        current.filter((item) => item.id !== data.id)
+      );
+
+      if (editingId === data.id) {
+        setEditingId(null);
+        setEditingName("");
+      }
+
+      setMessage("車型已刪除。");
+    } catch {
+      setMessage("無法確認刪除結果，請確認網路並重新整理後檢查。");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
     <section className="mt-4 rounded-lg bg-muted/30 p-4">
@@ -132,22 +229,97 @@ export function ModelSettings({ shopId, brandId, isBrandActive, initialModels }:
       ) : (
         <ul className="mt-4 divide-y">
           {models.map((model) => (
-            <li key={model.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                <p className="break-words text-sm font-medium">{model.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {model.is_active ? "啟用中" : "已停用"}
-                </p>
+            <li key={model.id} className="py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="break-words text-sm font-medium">
+                    {model.name}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {model.is_active ? "啟用中" : "已停用"}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setEditingId(model.id);
+                      setEditingName(model.name);
+                      setMessage("");
+                    }}
+                    className="min-h-11"
+                  >
+                    修改名稱
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => handleToggle(model)}
+                    className="min-h-11"
+                  >
+                    {model.is_active ? "停用" : "重新啟用"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => handleDelete(model)}
+                    aria-label={`刪除車型 ${model.name}`}
+                    title="刪除車型"
+                    className="min-h-11 min-w-11 text-destructive"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </Button>
+                </div>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSaving}
-                onClick={() => handleToggle(model)}
-                className="min-h-11"
-              >
-                {model.is_active ? "停用" : "重新啟用"}
-              </Button>
+
+              {editingId === model.id && (
+                <form onSubmit={handleRename} className="mt-4 space-y-3">
+                  <label
+                    htmlFor={`edit-model-${model.id}`}
+                    className="text-sm font-medium"
+                  >
+                    修改車型名稱
+                  </label>
+
+                  <input
+                    id={`edit-model-${model.id}`}
+                    value={editingName}
+                    onChange={(event) => setEditingName(event.target.value)}
+                    required
+                    maxLength={100}
+                    disabled={isSaving}
+                    className="min-h-11 w-full rounded-lg border bg-background px-3 text-base"
+                  />
+
+                  <p className="text-sm text-muted-foreground">
+                    修改後，既有車輛也會顯示新名稱。
+                  </p>
+
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={isSaving}>
+                      儲存名稱
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSaving}
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditingName("");
+                      }}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </form>
+              )}
             </li>
           ))}
         </ul>

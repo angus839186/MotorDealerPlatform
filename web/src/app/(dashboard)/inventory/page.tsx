@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { canCreateVehicle, getVehiclePageAccess, requireShopAccess } from "@/lib/shop-access";
+import {
+  canCreateVehicle,
+  getSalesPageAccess,
+  getVehiclePageAccess,
+  requireShopAccess,
+} from "@/lib/shop-access";
 import {
   getTaipeiToday,
   shiftCalendarDate,
@@ -10,6 +15,7 @@ import { InventoryFilterDialog } from "@/components/inventory-filter-dialog";
 import { InventoryVehicleActions } from "@/components/inventory-vehicle-actions";
 import Form from "next/form";
 import { Search, ChevronDown } from "lucide-react";
+import { PageLoading } from "@/components/page-loading";
 
 const inventorySortOptions = [
   {
@@ -136,7 +142,7 @@ export default function InventoryPage({ searchParams }: { searchParams: Promise<
           </Suspense>
         </div>
 
-        <Suspense fallback={<p className="mt-6 text-muted-foreground">載入庫存中…</p>}>
+        <Suspense fallback={<PageLoading label="載入庫存中…" />}>
           <InventoryList searchParams={searchParams} />
         </Suspense>
       </div>
@@ -159,6 +165,8 @@ async function InventoryList({ searchParams }: { searchParams: Promise<SearchPar
 
   const basicAccess = await getVehiclePageAccess("basic");
   const canEditBasic = basicAccess === "edit";
+  const canRegisterSale =
+    (await getSalesPageAccess()) === "edit";
 
   if (basicAccess === "none") {
     return (
@@ -818,6 +826,9 @@ expected_price
                     }
                     lastEditedAt={editorVersions.get(vehicle.id) ?? null}
                     canManageListing={membership.role === "owner"}
+                    canRegisterSale={
+                      canRegisterSale && editorVersions.has(vehicle.id)
+                    }
                   />
                 </td>
               </tr>
@@ -931,6 +942,9 @@ expected_price
                   }
                   lastEditedAt={editorVersions.get(vehicle.id) ?? null}
                   canManageListing={membership.role === "owner"}
+                  canRegisterSale={
+                    canRegisterSale && editorVersions.has(vehicle.id)
+                  }
                 />
               </div>
             </details>

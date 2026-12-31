@@ -10,6 +10,8 @@ import {
   getTaipeiToday,
   getStockAgeLabel,
 } from "@/lib/vehicle-stock-age";
+import { PageLoading } from "@/components/page-loading";
+import { SalesSummary } from "@/components/sales-summary";
 
 type VehicleRow = {
   id: string;
@@ -29,9 +31,10 @@ export default function Home() {
 
         <Suspense
           fallback={
-            <p className="mt-6 text-sm text-muted-foreground">
-              載入營運資料中…
-            </p>
+            <PageLoading
+              label="載入營運資料中…"
+              variant="cards"
+            />
           }
         >
           <HomeContent />
@@ -51,9 +54,17 @@ async function HomeContent() {
 
   if (overviewAccess === "none") {
     return (
-      <p className="mt-6 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-        此帳號沒有查看車輛概況的權限，請聯絡車行老闆。
-      </p>
+      <div className="mt-6 space-y-6">
+        <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          此帳號沒有庫存概況查看權限，下方僅顯示已授權的銷售資訊。
+        </p>
+
+        <Suspense
+          fallback={<PageLoading label="載入銷售統計中…" />}
+        >
+          <SalesSummary />
+        </Suspense>
+      </div>
     );
   }
 
@@ -209,7 +220,18 @@ async function HomeContent() {
             </Link>
           ))}
         </div>
-
+        <Suspense
+          fallback={
+            <p
+              role="status"
+              className="mt-8 border-t pt-6 text-sm text-muted-foreground"
+            >
+              載入銷售統計中…
+            </p>
+          }
+        >
+          <SalesSummary embedded />
+        </Suspense>
         <section
           aria-labelledby="oldest-vehicles-title"
           className="mt-8 border-t pt-6"

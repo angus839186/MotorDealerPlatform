@@ -8,6 +8,7 @@ const pages = [
   { key: "basic", label: "概況" },
   { key: "costs", label: "成本" },
   { key: "pricing", label: "售價" },
+  { key: "sales", label: "銷售" },
 ] as const;
 
 type PageKey = (typeof pages)[number]["key"];
@@ -61,6 +62,7 @@ export function EmployeePermissionsForm({
       basic: getOverviewAccess(),
       costs: getAccess("costs"),
       pricing: getAccess("pricing"),
+      sales: getAccess("sales"),
     }));
 
   const [isSaving, setIsSaving] = useState(false);
@@ -122,10 +124,10 @@ export function EmployeePermissionsForm({
 
       <fieldset
         disabled={isSaving}
-        className="grid gap-4 sm:grid-cols-3"
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         <legend className="sr-only">
-          車輛分頁權限
+          車輛與銷售操作權限
         </legend>
 
         {pages.map((page) => (

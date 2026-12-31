@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { ModelSettings, type VehicleModel } from "@/components/model-settings";
+import { Trash2 } from "lucide-react";
 
 type Brand = {
   id: string;
@@ -22,6 +23,8 @@ export function BrandSettings({ shopId, initialBrands, initialModels }: Props) {
   const [name, setName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +96,98 @@ export function BrandSettings({ shopId, initialBrands, initialModels }: Props) {
       setIsSaving(false);
     }
   }
+  async function handleRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSaving || !editingId) return;
+
+    const trimmedName = editingName.trim();
+
+    if (!trimmedName || trimmedName.length > 100) {
+      setMessage("品牌名稱須為 1～100 字。");
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("vehicle_brands")
+        .update({ name: trimmedName })
+        .eq("shop_id", shopId)
+        .eq("id", editingId)
+        .select("id, name, is_active")
+        .single();
+
+      if (error || !data) {
+        setMessage(
+          error?.code === "23505"
+            ? "此品牌名稱已存在，請使用其他名稱。"
+            : "無法確認修改結果，請重新整理後檢查。"
+        );
+        return;
+      }
+
+      setBrands((current) =>
+        current.map((item) => item.id === data.id ? data : item)
+      );
+      setEditingId(null);
+      setEditingName("");
+      setMessage("品牌名稱已更新，既有車輛也會顯示新名稱。");
+    } catch {
+      setMessage("無法確認修改結果，請確認網路並重新整理後檢查。");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+  async function handleDelete(brand: Brand) {
+    if (isSaving) return;
+
+    const confirmed = window.confirm(
+      `確定刪除品牌「${brand.name}」？此操作無法復原，仍有車型或車輛引用的品牌將無法刪除。`
+    );
+
+    if (!confirmed) return;
+
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("vehicle_brands")
+        .delete()
+        .eq("shop_id", shopId)
+        .eq("id", brand.id)
+        .select("id")
+        .single();
+
+      if (error || !data) {
+        setMessage(
+          error?.code === "23503"
+            ? "此品牌仍有車型或車輛引用，無法刪除。請先處理未使用的車型，或改用停用。"
+            : "無法確認刪除結果，請重新整理後檢查。"
+        );
+        return;
+      }
+
+      setBrands((current) =>
+        current.filter((item) => item.id !== data.id)
+      );
+
+      if (editingId === data.id) {
+        setEditingId(null);
+        setEditingName("");
+      }
+
+      setMessage("品牌已刪除。");
+    } catch {
+      setMessage("無法確認刪除結果，請確認網路並重新整理後檢查。");
+    } finally {
+      setIsSaving(false);
+    }
+  }
 
   return (
     <section className="rounded-xl border bg-card p-6">
@@ -132,17 +227,85 @@ export function BrandSettings({ shopId, initialBrands, initialModels }: Props) {
                     {brand.is_active ? "啟用中" : "已停用"}
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isSaving}
-                  onClick={() => handleToggle(brand)}
-                  className="min-h-11"
-                >
-                  {brand.is_active ? "停用" : "重新啟用"}
-                </Button>
-              </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setEditingId(brand.id);
+                      setEditingName(brand.name);
+                      setMessage("");
+                    }}
+                    className="min-h-11"
+                  >
+                    修改名稱
+                  </Button>
 
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => handleToggle(brand)}
+                    className="min-h-11"
+                  >
+                    {brand.is_active ? "停用" : "重新啟用"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isSaving}
+                    onClick={() => handleDelete(brand)}
+                    aria-label={`刪除品牌 ${brand.name}`}
+                    title="刪除品牌"
+                    className="min-h-11 min-w-11 text-destructive"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </Button>
+                </div>
+              </div>
+              {editingId === brand.id && (
+                <form onSubmit={handleRename} className="mt-4 space-y-3">
+                  <label
+                    htmlFor={`edit-brand-${brand.id}`}
+                    className="text-sm font-medium"
+                  >
+                    修改品牌名稱
+                  </label>
+
+                  <input
+                    id={`edit-brand-${brand.id}`}
+                    value={editingName}
+                    onChange={(event) => setEditingName(event.target.value)}
+                    required
+                    maxLength={100}
+                    disabled={isSaving}
+                    className="min-h-11 w-full rounded-lg border bg-background px-3 text-base"
+                  />
+
+                  <p className="text-sm text-muted-foreground">
+                    修改後，既有車輛也會顯示新名稱。
+                  </p>
+
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={isSaving}>
+                      儲存名稱
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isSaving}
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditingName("");
+                      }}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </form>
+              )}
               <ModelSettings
                 shopId={shopId}
                 brandId={brand.id}
